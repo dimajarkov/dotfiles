@@ -19,6 +19,12 @@ These are common instructions for Dmitri's agents across all scenarios.
 - Apply that same high standard to engineering excellence: lint failures, test failures, and test flakiness.
   If you see one, even if it is not caused by what you are working on right now, still get it fixed.
 
+## Browser routing
+
+- Use Zen for browser work by default, including personal browsing, inspection, and non-app-testing tasks.
+- Use Chrome only for approved application testing through the repository's isolated, disposable QA route.
+- Do not substitute Chrome for a Zen-specific task or access personal Chrome sessions for testing.
+
 ## Container runtime policy
 
 - Keep OrbStack and local Docker on the verified OWC Envoy Ultra store, as explicitly requested on 2026-10-19.

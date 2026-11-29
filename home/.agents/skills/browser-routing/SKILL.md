@@ -66,7 +66,7 @@ That native route uses this installed Zen app through Codex Computer Use and sup
 
 Routine human foregrounding is a fallback only after supported native acquisition paths have been exhausted and the exact capability or permission gap is evidenced.
 Do not create or rename spaces/profiles, change synchronization preferences, or use an unrelated space as a substitute.
-If the required space or native Zen access genuinely remains unavailable, report the blocker rather than opening Chrome or Arc.
+If the required space or native Zen access genuinely remains unavailable, report the blocker rather than opening an unapproved browser.
 
 ## Isolated Chrome application QA
 
