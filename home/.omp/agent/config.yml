@@ -1,5 +1,5 @@
 modelRoles:
-  default: openai-codex/gpt-6.2-sol:medium
+  default: openai-codex/gpt-6.2-astra:medium
   smol: openai-codex/gpt-6-luna
 modelRoleStorage: global
 defaultThinkingLevel: medium
@@ -13,7 +13,9 @@ task:
     browser_debugger: openai-codex/gpt-6.2-sol:medium
     verifier: openai-codex/gpt-6.2-sol:medium
 enabledModels:
-  - openai-codex/*
+  - openai-codex/gpt-6.2-astra
+  - openai-codex/gpt-6.2-sol
+  - openai-codex/gpt-6-luna
 hideThinkingBlock: true
 steeringMode: all
 followUpMode: all

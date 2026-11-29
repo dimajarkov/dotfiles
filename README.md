@@ -120,8 +120,9 @@ Pass a base or commit to review committed work, or ask to review the latest assi
 The skill uses the native Rex launcher and does not require the optional keybindings below.
 
 From a Rex terminal, run `plannotator-tui rex install` and add `require("plannotator.annotate").setup{}` to `~/.config/rex/init.lua`.
-To match the Herdr shortcuts for reviewing output and replies, add `rex.bind("tab>t", "annotate_terminal")` and `rex.bind("tab>shift+o", "annotate_last")` after setup.
+For `Tab` then `a` to annotate pane output and `Tab` then `Shift+O` to pick an agent reply, add `rex.bind("tab>a", "annotate_terminal")` and `rex.bind("tab>shift+o", "annotate_last")` after setup.
 Run `rex config reload`; rerun the module installer after upgrading `plannotator-tui`.
+To open just a pane-output review immediately to the right without changing other reviews, use `plannotator-tui rex terminal --placement split` from the source pane's shell, or use that launcher with `--block` in a custom Rex action.
 
 In the review, select text, press `c`, and press `Enter` to save the comment.
 Press `E` to send saved comments to the named agent.
