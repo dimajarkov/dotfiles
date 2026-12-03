@@ -14,10 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class MonitorAssignmentTests(unittest.TestCase):
-    def test_workspace_split_for_each_registered_monitor_and_laptop_only(self):
+    def test_first_three_on_external_and_last_four_on_laptop(self):
         config = tomllib.loads((ROOT / "home/.aerospace.toml").read_text())
         assignments = config["workspace-to-monitor-force-assignment"]
         builtin = "Built-in Retina Display"
+        external_workspaces = {"1", "2", "3"}
         for external in ["LS49C95xU", "LEN S24e-10", "DELL U3225QE", None]:
             monitors = [builtin] + ([external] if external else [])
             for workspace in ["1", "2", "3", "browse", "os-finances", "warrior-v2", "jobs"]:
@@ -30,7 +31,11 @@ class MonitorAssignmentTests(unittest.TestCase):
                          if re.search(pattern, monitor, re.IGNORECASE)),
                         None,
                     )
-                    expected = builtin if workspace in {"1", "2", "3"} else external or builtin
+                    expected = (
+                        (external or builtin)
+                        if workspace in external_workspaces
+                        else builtin
+                    )
                     self.assertEqual(selected, expected)
 
 
