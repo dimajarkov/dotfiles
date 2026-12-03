@@ -24,10 +24,8 @@ key-mapping.preset = 'qwerty'
 1 = ['^LS49C95xU$', '^LEN S24e-10$', '^DELL U3225QE$', '^Built-in Retina Display$']
 2 = ['^LS49C95xU$', '^LEN S24e-10$', '^DELL U3225QE$', '^Built-in Retina Display$']
 3 = ['^LS49C95xU$', '^LEN S24e-10$', '^DELL U3225QE$', '^Built-in Retina Display$']
-4 = ['^LS49C95xU$', '^LEN S24e-10$', '^DELL U3225QE$', '^Built-in Retina Display$']
-5 = ['^LS49C95xU$', '^LEN S24e-10$', '^DELL U3225QE$', '^Built-in Retina Display$']
-'browse' = '^Built-in Retina Display$'
-'os-finances' = '^Built-in Retina Display$'
+'browse' = ['^LS49C95xU$', '^LEN S24e-10$', '^DELL U3225QE$', '^Built-in Retina Display$']
+'os-finances' = ['^LS49C95xU$', '^LEN S24e-10$', '^DELL U3225QE$', '^Built-in Retina Display$']
 'warrior-v2' = '^Built-in Retina Display$'
 'jobs' = '^Built-in Retina Display$'
 

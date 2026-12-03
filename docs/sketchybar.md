@@ -34,7 +34,7 @@ No custom helpers are compiled.
   Labels support spaces and Unicode, are trimmed and normalized, and must contain 1-40 characters without control/formatting characters or ambiguous duplicate workspace labels/names.
   Save persists the label; Cancel, Escape, Command-Period and dialog timeout leave it unchanged.
   Reset restores the original workspace name, or the original badge-only appearance for numeric workspaces.
-  Each display shows at most four workspace groups, or fewer when their headers and app icons require more room.
+  Each display shows at most five workspace groups, or fewer when their headers and app icons require more room.
   The visible workspace takes priority; remaining groups keep shortcut order.
   An `Extras N ▾` dropdown lists the remaining workspaces by shortcut and label, including empty workspaces.
   Clicking an entry closes the dropdown, activates that workspace and brings its group into the bar.

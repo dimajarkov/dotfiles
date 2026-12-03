@@ -24,7 +24,7 @@ spec.loader.exec_module(w)
 
 
 class ViewportTests(unittest.TestCase):
-    def test_four_workspaces_and_extras_partition_for_every_selection(self):
+    def test_five_workspaces_and_extras_partition_for_every_selection(self):
         groups = {str(i): [] for i in range(1, 10)}
         manifest = {}
         args, _ = w.plan(groups, "1", set(), 600, 1, manifest)
@@ -35,13 +35,13 @@ class ViewportTests(unittest.TestCase):
         for selected in groups:
             props = sets(w.viewport_args(manifest, {w.digest(selected)[:12]}))
             shown = w.viewport_rows(manifest["1"])
-            self.assertEqual(len(shown), 4)
+            self.assertEqual(len(shown), 5)
             self.assertIn(w.digest(selected)[:12], {r[0] for r in shown})
             for ws in groups:
                 inline = props[w.header(ws, 1)][-1] == "drawing=on"
                 entry = props[w.item_id("entry", ws, display=1)][-1] == "drawing=on"
                 self.assertNotEqual(inline, entry)
-            self.assertIn("label=Extras 5 ▾", props["wsc.overflow.d1"])
+            self.assertIn("label=Extras 4 ▾", props["wsc.overflow.d1"])
 
     def test_narrow_panels_and_large_groups_stay_in_budget(self):
         groups = {str(i): [(str(j), "App", j + 1) for j in range(50)] for i in range(7)}
@@ -49,7 +49,7 @@ class ViewportTests(unittest.TestCase):
             manifest = {}
             args, _ = w.plan(groups, "6", set(), budget, 1, manifest)
             shown = w.viewport_rows(manifest["1"])
-            self.assertLessEqual(len(shown), 4)
+            self.assertLessEqual(len(shown), 5)
             self.assertLessEqual(sum(row[1] for row in shown) + w.MORE_WIDTH, budget)
             props = sets(args)
             drawn_apps = [
@@ -91,6 +91,7 @@ class ViewportTests(unittest.TestCase):
         args, _ = w.plan(groups, "0", set(), 50, 1)
         self.assertIn("icon=▾", sets(args)["wsc.overflow.d1"])
         self.assertEqual(sum(n.startswith("wsc.entry.") for n in sets(args)), 4)
+
 
 
 class WorkspaceShortcutTests(unittest.TestCase):
