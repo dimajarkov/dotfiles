@@ -63,18 +63,13 @@
  pub(crate) use rate_limits::RateLimitSnapshotDisplay;
 --- a/tui/src/chatwidget/status_surfaces.rs
 +++ b/tui/src/chatwidget/status_surfaces.rs
-@@ -735,12 +735,9 @@
+@@ -751,7 +751,9 @@
              StatusLineItem::Provider => self
                  .thread_id
                  .map(|_| format!("provider: {}", self.config.model_provider_id)),
--            StatusLineItem::CurrentDir => {
--                Some(format_directory_display(
--                    self.status_line_cwd(),
--                    /*max_width*/ None,
--                ))
--            }
+-            StatusLineItem::CurrentDir => Some(self.workspace_directory_display()),
 +            StatusLineItem::CurrentDir => Some(crate::status::format_short_directory(
-+                self.status_line_cwd(),
++                &self.status_line_workspace_cwd(),
 +            )),
              StatusLineItem::ProjectRoot => self.status_line_project_root_name(),
              StatusLineItem::Hostname => os_host_name(),

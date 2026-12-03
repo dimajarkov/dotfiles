@@ -3,17 +3,17 @@
 # Keep the status-line directory to the final two path components.
 # Pin to the same release as codex.nix so the CLI and native helpers stay aligned.
 codex.overrideAttrs (final: old: {
-  version = "0.169.0";
+  version = "0.172.0";
   src = fetchFromGitHub {
     owner = "openai";
     repo = "codex";
-    tag = "rust-v0.169.0";
-    hash = "sha256-p8Vw0Vu8ufPY35k/RkcKE6HOTMJta2J9W33ei/7in+A=";
+    tag = "rust-v0.172.0";
+    hash = "sha256-MDLBCNRb/1DNPZWegnF2yFDQU4IdSsgQcYOh0JV3EN8=";
   };
   cargoDeps = rustPlatform.fetchCargoVendor {
     inherit (final) src;
     sourceRoot = "${final.src.name}/codex-rs";
-    hash = "sha256-+YSkZwmAP88AOFmNWav4ye4ObbDYAIo0mzeQEzTqDm8=";
+    hash = "sha256-baArx7G/DmmT+1k4ykHoBnVU73ta0F+Hai4hWBkHV/Q=";
   };
   patches = (old.patches or []) ++ [ ../patches/codex-short-cwd.patch ];
   postPatch = "";

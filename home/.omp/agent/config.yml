@@ -1,6 +1,6 @@
 modelRoles:
-  default: openai-codex/gpt-6.2-astra:medium
   smol: openai-codex/gpt-6-luna
+  default: openai-codex/gpt-6.2-sol
 modelRoleStorage: global
 defaultThinkingLevel: medium
 task:
@@ -33,7 +33,7 @@ theme:
   light: light
 setupVersion: 3
 display:
-  hideToolActivity: true
+  toolActivity: hidden
 computer:
   enabled: true
 dev:

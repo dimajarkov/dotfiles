@@ -46,14 +46,14 @@ class OhMyPiTests(unittest.TestCase):
         ).stdout
 
     def test_binary_starts(self):
-        self.assertEqual(self.run_omp("--version").strip(), "omp/19.1.1")
+        self.assertEqual(self.run_omp("--version").strip(), "omp/19.3.0")
         self.assertIn("USAGE", self.run_omp("--help"))
 
     def test_declared_settings_are_effective(self):
         settings = json.loads(self.run_omp("config", "list", "--json"))
         expected = {
             "modelRoles": {
-                "default": "openai-codex/gpt-6.2-sol:medium",
+                "default": "openai-codex/gpt-6.2-astra:medium",
                 "smol": "openai-codex/gpt-6-luna",
             },
             "task.agentModelOverrides": {
@@ -70,7 +70,11 @@ class OhMyPiTests(unittest.TestCase):
             },
             "modelRoleStorage": "global",
             "defaultThinkingLevel": "medium",
-            "enabledModels": ["openai-codex/*"],
+            "enabledModels": [
+                "openai-codex/gpt-6.2-astra",
+                "openai-codex/gpt-6.2-sol",
+                "openai-codex/gpt-6-luna",
+            ],
             "hideThinkingBlock": True,
             "steeringMode": "all",
             "followUpMode": "all",

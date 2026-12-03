@@ -5,11 +5,11 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "codex";
-  version = "0.169.0";
+  version = "0.172.0";
 
   src = fetchurl {
-    url = "https://registry.npmjs.org/@openai/codex/-/codex-0.169.0-darwin-arm64.tgz";
-    hash = "sha256-1n1EMlMpRDiiH94VdT18EXTmoyFH2ELrhEKEedZkyT0=";
+    url = "https://registry.npmjs.org/@openai/codex/-/codex-0.172.0-darwin-arm64.tgz";
+    hash = "sha256-SdtPFp7LaSIrS8IHSOO3HrjYMQ3El1YLTuMmLLB23lE=";
   };
 
   # Keep native helpers and voice resources beside the upstream binaries.
