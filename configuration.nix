@@ -59,6 +59,7 @@
       "ghostty"
       "handy"
       "hammerspoon"
+      "herdr-app"
       "iina"
       "tailscale-app"
       "vorssaint"
