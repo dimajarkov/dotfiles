@@ -6,7 +6,6 @@ import contextlib
 import fcntl
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -16,7 +15,6 @@ import signal
 import stat
 import subprocess
 import time
-import unicodedata
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -27,8 +25,6 @@ AEROSPACE = "/opt/homebrew/bin/aerospace"
 ROW_HEIGHT = 24
 HEADER_WIDTH = 28
 APP_WIDTH = 24
-MORE_WIDTH = 92
-MAX_WORKSPACES = 5
 GROUP_GAP = 8
 INACTIVE = "0x552e2e2e"
 ACTIVE = "0x66787874"
@@ -214,10 +210,6 @@ def membership(spaces, windows, focused):
     }, focused
 
 
-def inline_budget(display):
-    # Both halves remain independent: duplicated status controls occupy the right.
-    # Reserve both 32pt launchers, bar padding and a center safety gutter.
-    return max(0, int(display["left"]) - 80)
 
 
 def workspace_badge(workspace):
@@ -227,29 +219,13 @@ def workspace_badge(workspace):
 
 
 def workspace_title(workspace, aliases=None):
-    if aliases and workspace in aliases:
-        return aliases[workspace]
-    return "" if workspace == workspace_badge(workspace) else workspace
-
+    """Show numeric workspace shortcuts without workspace or saved-label text."""
+    return ""
 
 def header_width(workspace, aliases=None):
-    # Separate fixed-width shortcut badge and conservatively sized name label.
-    badge = HEADER_WIDTH if workspace_badge(workspace) else 0
-    title = workspace_title(workspace, aliases)
-    if aliases and workspace in aliases:
-        # Friendly labels may contain wide Unicode glyphs. Reserve conservatively
-        # rather than allowing text to escape the fixed-width viewport slot.
-        cells = sum(
-            2 if unicodedata.east_asian_width(c) in {"W", "F"} else 1 for c in title
-        )
-        text_width = cells * 12
-    else:
-        text_width = len(title) * 8
-    return max(HEADER_WIDTH, badge + (text_width + 12 if title else 0))
+    return HEADER_WIDTH
 
 
-def group_width(apps, count, workspace="", aliases=None):
-    return header_width(workspace, aliases) + GROUP_GAP + count * APP_WIDTH
 
 
 def command(*args):
@@ -382,9 +358,7 @@ def plan(
     groups,
     focused,
     existing,
-    budget,
     display=None,
-    viewports=None,
     aliases=None,
     widths=None,
 ):
@@ -394,34 +368,9 @@ def plan(
 
     def iname(kind, ws, bundle=""):
         return item_id(kind, ws, bundle, display)
-
-    overflow = (
-        PREFIX + "overflow" + (".d" + str(display) if display is not None else "")
-    )
     args, desired, order, icons = [], set(), ["apple", "vorssaint"], {}
     popup_order = []
     aliases = aliases or {}
-    counts = {ws: len(apps) for ws, apps in groups.items()}
-    # A grouped manifest lets the fast focus lane promote a hidden workspace
-    # without querying windows or rebuilding the bar.
-    grouped = bool(groups) and budget > MORE_WIDTH
-    viewport = {
-        "rows": [],
-        "budget": max(1, budget - MORE_WIDTH)
-        if (
-            len(groups) > MAX_WORKSPACES
-            or sum(
-                group_width(apps, counts[ws], ws, aliases)
-                for ws, apps in groups.items()
-            )
-            > budget
-        )
-        else budget,
-        "start": 0,
-        "selected": "",
-    }
-    if grouped and viewports is not None and display is not None:
-        viewports[str(display)] = viewport
 
     def event_script():
         args = [sys.executable, Path(__file__).resolve(), "event"]
@@ -462,11 +411,7 @@ def plan(
         args.extend(["--set", name, *props])
         if display is not None:
             args.append("display=" + str(display))
-        if name == overflow and widths is not None:
-            if name in existing and widths.get(name) != width_override:
-                args.extend(["--set", name, "width=" + str(width_override)])
-            widths[name] = width_override
-        if name == overflow or name.startswith((PREFIX + "space.", "space.")):
+        if name.startswith((PREFIX + "space.", "space.")):
             args.extend(
                 [
                     "--set",
@@ -541,7 +486,7 @@ def plan(
             h,
             "left",
             [
-                "drawing=" + "off",
+                "drawing=on",
                 "icon=" + workspace_badge(ws),
                 "icon.drawing=" + ("on" if workspace_badge(ws) else "off"),
                 "icon.font=SF Pro:Bold:11.0",
@@ -620,7 +565,7 @@ def plan(
                 row
                 + icon_properties(bundle, name)
                 + [
-                    "drawing=" + "off",
+                    "drawing=on",
                     "label.drawing=off",
                     "click_script=" + focus,
                 ],
@@ -640,7 +585,6 @@ def plan(
                 name.startswith(
                     (
                         PREFIX + "app." + digest(ws)[:12],
-                        PREFIX + "more." + digest(ws)[:12],
                     )
                 )
                 and (display is None or name.endswith(".d" + str(display)))
@@ -683,81 +627,6 @@ def plan(
             ],
         )
         order.append(gap)
-        if grouped:
-            viewport["rows"].append(
-                [
-                    digest(ws)[:12],
-                    min(group_width(apps, counts[ws], ws, aliases), viewport["budget"]),
-                    [*members, bracket, gap],
-                    header_width(ws, aliases),
-                ]
-            )
-    if groups and budget >= 28:
-        add(
-            overflow,
-            "left",
-            [
-                "drawing=on",
-                "icon.drawing=" + ("off" if budget >= MORE_WIDTH else "on"),
-                "icon=▾",
-                "label=Extras ▾",
-                "label.drawing=" + ("on" if budget >= MORE_WIDTH else "off"),
-                "label.font=SF Pro:Semibold:11.0",
-                "label.color=" + TEXT,
-                "label.padding_left=6",
-                "label.padding_right=6",
-                "popup.align=left",
-                "popup.horizontal=off",
-                "click_script=" + menu_command("toggle", overflow),
-            ],
-            min(MORE_WIDTH, budget),
-        )
-        order.append(overflow)
-        for ws, apps in groups.items():
-            entry = iname("entry", ws)
-            add(
-                entry,
-                "popup." + overflow,
-                [
-                    "drawing=on",
-                    "icon.drawing=on",
-                    "label.drawing=on",
-                    "icon=" + workspace_badge(ws),
-                    "icon.font=SF Pro:Bold:11.0",
-                    "icon.color=" + TEXT,
-                    "label.font=SF Pro:Regular:12.0",
-                    "label.color=" + TEXT,
-                    "label=Workspace " + aliases.get(ws, ws),
-                    "click_script="
-                    + dismiss_before(command(AEROSPACE, "workspace", ws)),
-                ],
-            )
-            # If no header can fit, retain direct app and label actions too.
-            if budget <= MORE_WIDTH:
-                for bundle, name, window_id in apps:
-                    entry = iname("entry", ws, bundle)
-                    add(
-                        entry,
-                        "popup." + overflow,
-                        icon_properties(bundle, name)
-                        + [
-                            "drawing=on",
-                            "label=" + aliases.get(ws, ws) + " · " + name,
-                            "label.drawing=on",
-                            "click_script="
-                            + dismiss_before(
-                                command(AEROSPACE, "focus", "--window-id", window_id)
-                            ),
-                        ],
-                    )
-                    icons[entry] = app_icon(bundle, name)
-            if (
-                budget <= MORE_WIDTH
-                or header_width(ws, aliases) + GROUP_GAP > viewport["budget"]
-            ):
-                label_actions(ws, overflow, fallback=True)
-    if grouped:
-        args.extend(viewport_args({str(display): viewport}, {digest(focused)[:12]}))
     for name in sorted(existing - desired):
         if owned(name) and (display is None or name.endswith(".d" + str(display))):
             args.extend(["--remove", name])
@@ -778,8 +647,7 @@ def plan(
     args.extend(["--reorder", *order])
     return args, icons
 
-
-def plan_all(states, existing, viewports=None, aliases=None, widths=None):
+def plan_all(states, existing, aliases=None, widths=None):
     """Merge independent panel plans into one atomic update and global ordering."""
     args, icons, order = [], {}, ["apple", "vorssaint"]
     displays = {d["arrangement"] for d, _, _ in states}
@@ -788,16 +656,10 @@ def plan_all(states, existing, viewports=None, aliases=None, widths=None):
             groups,
             visible,
             existing,
-            inline_budget(display),
-            display["arrangement"],
-            viewports,
-            aliases,
-            widths,
+            display=display["arrangement"],
+            aliases=aliases,
+            widths=widths,
         )
-        if viewports is not None and str(display["arrangement"]) in viewports:
-            viewports[str(display["arrangement"])]["screen"] = display.get(
-                "identity", display["screen"]
-            )
         split = local.index("--reorder")
         args.extend(local[:split])
         order.extend(name for name in local[split + 1 :] if owned(name))
@@ -820,6 +682,8 @@ def plan_all(states, existing, viewports=None, aliases=None, widths=None):
     )
     args.extend(["--reorder", *order])
     return args, icons
+
+
 
 
 def owned(name):
@@ -919,165 +783,9 @@ def save_topology(names):
         os.ftruncate(fd, len(data))
 
 
-def viewport_rows(panel):
-    """At most four groups, prioritizing the visible workspace on this panel."""
-    rows = panel["rows"]
-    selected = next((row for row in rows if row[0] == panel["selected"]), None)
-    chosen = (
-        [selected] if selected and selected[3] + GROUP_GAP <= panel["budget"] else []
-    )
-    used = sum(row[1] for row in chosen)
-    for row in rows:
-        if row in chosen:
-            continue
-        if (
-            len(chosen) < MAX_WORKSPACES
-            and row[3] + GROUP_GAP <= panel["budget"]
-            and used + row[1] <= panel["budget"]
-        ):
-            chosen.append(row)
-            used += row[1]
-    return [row for row in rows if row in chosen]
-
-
-def viewport_args(panels, visible, step=None):
-    args = []
-    for display, panel in panels.items():
-        rows = panel["rows"]
-        panel["selected"] = next((row[0] for row in rows if row[0] in visible), "")
-        shown = {row[0] for row in viewport_rows(panel)}
-        for key, _, names, header_size in rows:
-            # Very large groups keep as many inline apps as fit. The complete
-            # app inventory remains available through the workspace's popup.
-            used = 0
-            header_name = names[0]
-            fits_header = header_size <= panel["budget"]
-            for name in names:
-                draw = key in shown and fits_header
-                if name == header_name:
-                    used += header_size
-                elif name.startswith(PREFIX + "app."):
-                    used += APP_WIDTH
-                    draw = draw and used + GROUP_GAP <= panel["budget"]
-                args.extend(["--set", name, "drawing=" + ("on" if draw else "off")])
-                if name == header_name and not draw:
-                    args.append("popup.drawing=off")
-            suffix = ".d" + display if display != "None" else ""
-            entry = PREFIX + "entry." + key + digest("")[:12] + suffix
-            args.extend(
-                [
-                    "--set",
-                    entry,
-                    "drawing=" + ("off" if key in shown and fits_header else "on"),
-                ]
-            )
-        hidden = len(rows) - len(shown)
-        overflow = PREFIX + "overflow" + (".d" + display if display != "None" else "")
-        args.extend(
-            [
-                "--set",
-                overflow,
-                "drawing=" + ("on" if hidden else "off"),
-                "label=Extras " + str(hidden) + " ▾",
-            ]
-        )
-        if not hidden:
-            args.append("popup.drawing=off")
-    return args
-
-
-def load_viewports():
-    """Opaque group IDs and widths only, in the existing private cache."""
-    with lock("viewport.lock") as fd:
-        data = os.read(fd, 262145)
-    if len(data) > 262144:
-        return {}
-    try:
-        panels = json.loads(data)
-        if not isinstance(panels, dict):
-            return {}
-        for display, panel in panels.items():
-            if not re.fullmatch(r"[1-9][0-9]*", display):
-                return {}
-            if set(panel) != {"rows", "budget", "start", "selected", "screen"}:
-                return {}
-            if any(type(panel[k]) is not int for k in ("budget", "start", "screen")):
-                return {}
-            rows = panel["rows"]
-            if (
-                not isinstance(rows, list)
-                or not rows
-                or not 0 <= panel["start"] < len(rows)
-            ):
-                return {}
-            if not 1 <= panel["budget"] <= 100000 or panel["screen"] < 1:
-                return {}
-            if not re.fullmatch(r"(?:[a-f0-9]{12})?", panel["selected"]):
-                return {}
-            for key, width, names, header_size in rows:
-                if (
-                    not re.fullmatch(r"[a-f0-9]{12}", key)
-                    or type(header_size) is not int
-                    or not 1 <= header_size <= 4096
-                    or type(width) is not int
-                    or not 0 < width <= panel["budget"]
-                ):
-                    return {}
-                if not isinstance(names, list) or not names:
-                    return {}
-                if not all(
-                    isinstance(name, str)
-                    and re.fullmatch(
-                        r"wsc\.(?:space|group|app|gap)\.[a-f0-9]{24}\.d" + display, name
-                    )
-                    for name in names
-                ):
-                    return {}
-        return panels
-    except (ValueError, TypeError, KeyError):
-        return {}
-
-
-def save_viewports(panels):
-    data = json.dumps(panels).encode()
-    with lock("viewport.lock") as fd:
-        os.write(fd, data)
-        os.ftruncate(fd, len(data))
-
-
-def scroll(display, action="scroll"):
-    if display is None:
-        return
-    # Our Nix-owned native handler emits horizontal steps separately, preserving
-    # SCROLL_DELTA for vertical controls. Positive means up/left (earlier tabs).
-    # Choose one dominant axis defensively, never double-step on diagonal input.
-    if action == "scroll":
-        x = float(os.environ.get("SCROLL_DELTA_X", "0"))
-        y = float(os.environ.get("SCROLL_DELTA", "0"))
-        if not all(map(math.isfinite, (x, y))):
-            return
-        delta = -(x if abs(x) > abs(y) else y)
-    else:
-        delta = 1 if action == "next" else -1
-    if not delta:
-        return
-    with lock("apply.lock"):
-        panels = load_viewports()
-        if str(display) not in panels:
-            return
-        # No AeroSpace command: browsing never changes workspace selection.
-        visible = {panel["selected"] for panel in panels.values()}
-        args = viewport_args(panels, visible, (str(display), 1 if delta > 0 else -1))
-        if args:
-            run(["sketchybar", *args])
-            save_viewports(panels)
-
-
 def event(display=None, menu_controller=None):
     sender = os.environ.get("SENDER", "")
-    if sender == "mouse.scrolled":
-        scroll(display)
-    elif sender in {"mouse.exited", "mouse.exited.global"}:
+    if sender in {"mouse.exited", "mouse.exited.global"}:
         if menu_controller is None:
             from workspace_menus import Menus
 
@@ -1094,11 +802,8 @@ def load_widths():
         if len(data) > 65536 or not isinstance(widths, dict):
             return {}
         if not all(
-            (
-                selection_item(name)
-                and name.startswith(PREFIX + "space.")
-                or re.fullmatch(r"wsc\.overflow(?:\.d[1-9][0-9]*)?", name)
-            )
+            selection_item(name)
+            and name.startswith(PREFIX + "space.")
             and type(width) is int
             and 1 <= width <= 4096
             for name, width in widths.items()
@@ -1120,10 +825,9 @@ def invalidate():
     save_widths({})
     with lock("apply.lock"):
         save_topology(None)
-        save_viewports({})
 
 
-def selection_args(names, viewports=None):
+def selection_args(names):
     """Resolve current visibility, never a delayed event/inventory focus snapshot.
 
     AeroSpace workspace IDs are globally unique. Their hashes in the live bar's
@@ -1156,13 +860,6 @@ def selection_args(names, viewports=None):
             ]
         )
         args.extend(["--set", name, *props])
-    if viewports is None:
-        viewports = load_viewports()
-        args.extend(viewport_args(viewports, visible))
-        if viewports:
-            save_viewports(viewports)
-    else:
-        args.extend(viewport_args(viewports, visible))
     return args
 
 
@@ -1203,7 +900,6 @@ def select():
                         run(["sketchybar", *args])
                 except subprocess.SubprocessError:
                     save_topology(None)  # next notification rediscovers live IDs
-                    save_viewports({})
                     raise
                 if not cached:
                     save_topology(names)
@@ -1269,7 +965,6 @@ def reconcile():
             with lock("apply.lock"):
                 run(["sketchybar", *args])
                 save_topology([])
-                save_viewports({})
         return
     try:
         aliases = Store().read()["labels"]
@@ -1281,33 +976,20 @@ def reconcile():
         for display, groups, _ in states
         for ws in groups
     }
-    widths = {
-        name: width
-        for name, width in widths.items()
-        if name in existing
-        and (name in headers or re.fullmatch(r"wsc\.overflow\.d[1-9][0-9]*", name))
-    }
+    widths = {name: width for name, width in widths.items() if name in existing}
     for name in sorted(headers & existing - widths.keys()):
         width = query(["sketchybar", "--query", name])["geometry"]["width"]
         if type(width) is not int or not 1 <= width <= 4096:
             raise ValueError("unavailable header geometry")
         widths[name] = width
-    viewports = {}
-    args, _ = plan_all(states, existing, viewports, aliases, widths)
+    args, _ = plan_all(states, existing, aliases, widths)
     names = {args[i + 1] for i, arg in enumerate(args) if arg == "--set"}
     # Inventory/geometry run outside this short lock. Override their stale
     # colors in the same atomic batch, so a slow render cannot revert focus.
     with lock("apply.lock"):
-        previous = load_viewports() if viewports else {}
-        for panel, viewport in viewports.items():
-            old = previous.get(panel, {})
-            if old.get("screen") == viewport.get("screen"):
-                viewport["start"] = min(old.get("start", 0), len(viewport["rows"]) - 1)
-                viewport["selected"] = old.get("selected", "")
-        selection = selection_args(names, viewports)
+        selection = selection_args(names)
         run(["sketchybar", *bar_properties(displays), *args, *selection])
         save_topology(names)
-        save_viewports(viewports)
         save_widths(widths)
 
 
@@ -1412,9 +1094,6 @@ def main():
             "watch",
             "select",
             "invalidate",
-            "scroll",
-            "prev",
-            "next",
             "event",
         ),
     )
@@ -1423,8 +1102,6 @@ def main():
     try:
         if args.action == "event":
             event(args.display)
-        elif args.action in {"scroll", "prev", "next"}:
-            scroll(args.display, args.action)
         else:
             globals()[args.action]()
     except (

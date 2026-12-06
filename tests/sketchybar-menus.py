@@ -43,8 +43,8 @@ class MenuScriptTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.state = self.root / "bar.json"
-        first, _ = w.plan({"1": [("org.app", "Example", 7)]}, "1", set(), 1000, 1)
-        second, _ = w.plan({"2": []}, "2", set(), 1000, 2)
+        first, _ = w.plan({"1": [("org.app", "Example", 7)]}, "1", set(), 1)
+        second, _ = w.plan({"2": []}, "2", set(), 2)
         self.props = {**properties(first), **properties(second)}
         self.hosts = [w.header("1", 1), w.header("2", 2)]
         self.state.write_text(
@@ -121,34 +121,6 @@ with path.open('r+') as output:
         )
         self.assertEqual(state["unrelated"]["popup"]["drawing"], "off")
 
-    def test_fallback_host_is_exclusive_and_same_host_toggles_closed(self):
-        args, _ = w.plan({"1": [], "2": []}, "1", set(), 60, 1)
-        self.props.update(properties(args))
-        overflow = "wsc.overflow.d1"
-        state = json.loads(self.state.read_text())
-        state[overflow] = {"popup": {"drawing": "off"}}
-        state["unrelated"]["popup"]["drawing"] = "on"
-        self.state.write_text(json.dumps(state))
-        self.click(self.hosts[0])
-        self.click(overflow)
-        state = json.loads(self.state.read_text())
-        self.assertEqual(
-            [
-                name
-                for name in [*self.hosts, overflow]
-                if state[name]["popup"]["drawing"] == "on"
-            ],
-            [overflow],
-        )
-        self.click(overflow)
-        state = json.loads(self.state.read_text())
-        self.assertTrue(
-            all(
-                state[name]["popup"]["drawing"] == "off"
-                for name in [*self.hosts, overflow]
-            )
-        )
-        self.assertEqual(state["unrelated"]["popup"]["drawing"], "on")
 
     def test_two_actual_scripts_open_concurrently_under_one_cross_process_lock(self):
         import concurrent.futures
@@ -178,61 +150,40 @@ with Path(os.environ['MENU_ACTIONS']).open('a') as output:
         records = self.root / "actions.jsonl"
         self.env["MENU_ACTIONS"] = str(records)
         groups = {"1": [("org.app", "Example", 7)], "2": []}
-        full, _ = w.plan(groups, "1", set(), 1000, 1, aliases={"1": "Mail"})
-        narrow, _ = w.plan(groups, "1", set(), 60, 1, aliases={"1": "Mail"})
-        for args, targets in (
-            (
-                full,
-                [
-                    (w.header("1", 1), "left"),
-                    (w.item_id("app", "1", "org.app", 1), "left"),
-                    (w.item_id("popup", "1", "org.app", 1), "left"),
-                    (w.item_id("rename", "1", display=1), "left"),
-                    (w.item_id("reset", "1", display=1), "left"),
-                ],
-            ),
-            (
-                narrow,
-                [
-                    (w.item_id("entry", "1", display=1), "left"),
-                    (w.item_id("entry", "1", "org.app", 1), "left"),
-                    (w.item_id("renameentry", "1", display=1), "left"),
-                    (w.item_id("resetentry", "1", display=1), "left"),
-                ],
-            ),
-        ):
-            self.props.update(properties(args))
-            for target, button in targets:
-                with self.subTest(target=target):
-                    state = json.loads(self.state.read_text())
-                    for name in self.hosts:
-                        state[name]["popup"]["drawing"] = "off"
-                    state["wsc.overflow.d1"] = {"popup": {"drawing": "off"}}
-                    state["unrelated"]["popup"]["drawing"] = "on"
-                    self.state.write_text(json.dumps(state))
-                    self.click(self.hosts[0])
-                    self.click(target, button)
-                    record = json.loads(records.read_text().splitlines()[-1])
-                    self.assertEqual(
-                        record["open"], [], "Menu must close before starting selection"
-                    )
-                    self.assertIn(
-                        record["args"][0], {"workspace", "focus", "rename", "reset"}
-                    )
-                    self.assertEqual(
-                        json.loads(self.state.read_text())["unrelated"]["popup"][
-                            "drawing"
-                        ],
-                        "on",
-                    )
+        full, _ = w.plan(groups, "1", set(), 1, aliases={"1": "Mail"})
+        targets = [
+            (w.header("1", 1), "left"),
+            (w.item_id("app", "1", "org.app", 1), "left"),
+            (w.item_id("popup", "1", "org.app", 1), "left"),
+            (w.item_id("rename", "1", display=1), "left"),
+            (w.item_id("reset", "1", display=1), "left"),
+        ]
+        self.props.update(properties(full))
+        for target, button in targets:
+            with self.subTest(target=target):
+                state = json.loads(self.state.read_text())
+                for name in self.hosts:
+                    state[name]["popup"]["drawing"] = "off"
+                state["unrelated"]["popup"]["drawing"] = "on"
+                self.state.write_text(json.dumps(state))
+                self.click(self.hosts[0])
+                self.click(target, button)
+                record = json.loads(records.read_text().splitlines()[-1])
+                self.assertEqual(
+                    record["open"], [], "Menu must close before starting selection"
+                )
+                self.assertIn(
+                    record["args"][0], {"workspace", "focus", "rename", "reset"}
+                )
+                self.assertEqual(
+                    json.loads(self.state.read_text())["unrelated"]["popup"][
+                        "drawing"
+                    ],
+                    "on",
+                )
 
-    def test_hosts_subscribe_to_native_exit_routing_without_scroll_navigation(
-        self,
-    ):
-        manifest = {}
-        args, _ = w.plan(
-            {str(i): [] for i in range(1, 8)}, "1", set(), 160, 1, manifest
-        )
+    def test_workspace_headers_subscribe_only_to_menu_exit_events(self):
+        args, _ = w.plan({str(i): [] for i in range(1, 8)}, "1", set(), 1)
         props = properties(args)
         host = w.header("1", 1)
         self.assertIn("mouse.exited", args)
@@ -240,29 +191,6 @@ with Path(os.environ['MENU_ACTIONS']).open('a') as output:
         script = next(p[7:] for p in props[host] if p.startswith("script="))
         self.assertIn(" event 1", script)
         self.assertNotIn("mouse.scrolled", args)
-        manifest["1"]["screen"] = 1
-        with patch.object(w.Path, "home", return_value=self.root):
-            w.save_viewports(manifest)
-        state = json.loads(self.state.read_text())
-        state.update(
-            {w.header(str(i), 1): {"popup": {"drawing": "off"}} for i in range(1, 8)}
-        )
-        self.state.write_text(json.dumps(state))
-        subprocess.run(
-            ["/bin/sh", "-c", script],
-            env={
-                **self.env,
-                "SENDER": "mouse.scrolled",
-                "SCROLL_DELTA": "-2",
-                "SCROLL_DELTA_X": "0",
-                "NAME": host,
-            },
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        with patch.object(w.Path, "home", return_value=self.root):
-            self.assertEqual(w.load_viewports()["1"]["start"], 0)
 
 
 class MenuExitTests(unittest.TestCase):

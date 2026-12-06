@@ -23,76 +23,24 @@ w = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(w)
 
 
-class ViewportTests(unittest.TestCase):
-    def test_five_workspaces_and_extras_partition_for_every_selection(self):
-        groups = {str(i): [] for i in range(1, 10)}
-        manifest = {}
-        args, _ = w.plan(groups, "1", set(), 600, 1, manifest)
-        self.assertNotIn("mouse.scrolled", args)
-        self.assertFalse(
-            any(n.startswith(("wsc.prev.", "wsc.next.")) for n in sets(args))
+class WorkspaceRenderingTests(unittest.TestCase):
+    def test_all_workspaces_and_apps_stay_inline_without_an_extras_control(self):
+        groups = {
+            str(i): [(f"bundle.{i}", f"App {i}", i)] for i in range(1, 10)
+        }
+        args, _ = w.plan(groups, "1", set(), 1)
+        props = sets(args)
+        self.assertFalse(any("Extras" in prop for prop in args))
+        self.assertFalse(any(name.startswith("wsc.overflow") for name in props))
+        self.assertEqual(
+            sum(name.startswith("wsc.space.") for name in props), len(groups)
         )
-        for selected in groups:
-            props = sets(w.viewport_args(manifest, {w.digest(selected)[:12]}))
-            shown = w.viewport_rows(manifest["1"])
-            self.assertEqual(len(shown), 5)
-            self.assertIn(w.digest(selected)[:12], {r[0] for r in shown})
-            for ws in groups:
-                inline = props[w.header(ws, 1)][-1] == "drawing=on"
-                entry = props[w.item_id("entry", ws, display=1)][-1] == "drawing=on"
-                self.assertNotEqual(inline, entry)
-            self.assertIn("label=Extras 4 ▾", props["wsc.overflow.d1"])
-
-    def test_narrow_panels_and_large_groups_stay_in_budget(self):
-        groups = {str(i): [(str(j), "App", j + 1) for j in range(50)] for i in range(7)}
-        for budget in (120, 160, 300, 600):
-            manifest = {}
-            args, _ = w.plan(groups, "6", set(), budget, 1, manifest)
-            shown = w.viewport_rows(manifest["1"])
-            self.assertLessEqual(len(shown), 5)
-            self.assertLessEqual(sum(row[1] for row in shown) + w.MORE_WIDTH, budget)
-            props = sets(args)
-            drawn_apps = [
-                n
-                for n, p in props.items()
-                if n.startswith("wsc.app.") and p[-1] == "drawing=on"
-            ]
-            if shown:
-                self.assertLessEqual(
-                    len(drawn_apps) * w.APP_WIDTH
-                    + w.HEADER_WIDTH
-                    + w.GROUP_GAP
-                    + w.MORE_WIDTH,
-                    budget,
-                )
-            self.assertEqual(sum(n.startswith("wsc.popup.") for n in props), 350)
-
-    def test_hidden_workspace_promoted_without_inventory_and_cache_is_private(self):
-        groups = {"secret " + str(i): [] for i in range(8)}
-        manifest = {}
-        w.plan_all([(DISPLAY, groups, "secret 0")], set(), manifest)
-        with (
-            tempfile.TemporaryDirectory() as temp,
-            patch.object(w.Path, "home", return_value=Path(temp)),
-        ):
-            w.save_viewports(manifest)
-            cached = w.load_viewports()
-            self.assertEqual(cached, manifest)
-            self.assertNotIn("secret", json.dumps(cached))
-            with patch.object(w, "query") as query:
-                props = sets(w.viewport_args(cached, {w.digest("secret 7")[:12]}))
-            query.assert_not_called()
-            self.assertEqual(props[w.header("secret 7", 1)][-1], "drawing=on")
-
-    def test_all_fit_hides_extras_and_small_fallback_still_discloses(self):
-        groups = {str(i): [] for i in range(4)}
-        args, _ = w.plan(groups, "0", set(), 160, 1)
-        self.assertIn("drawing=off", sets(args)["wsc.overflow.d1"])
-        args, _ = w.plan(groups, "0", set(), 50, 1)
-        self.assertIn("icon=▾", sets(args)["wsc.overflow.d1"])
-        self.assertEqual(sum(n.startswith("wsc.entry.") for n in sets(args)), 4)
-
-
+        for workspace, apps in groups.items():
+            self.assertIn("drawing=on", props[w.header(workspace, 1)])
+            self.assertIn(
+                "drawing=on",
+                props[w.item_id("app", workspace, apps[0][0], 1)],
+            )
 
 class WorkspaceShortcutTests(unittest.TestCase):
     def test_only_main_option_number_bindings_are_read(self):
@@ -124,14 +72,12 @@ alt-8 = 'workspace hidden'
                 sorted(["jobs", "os-finances", "browse"], key=w.workspace_key),
                 ["browse", "os-finances", "jobs"],
             )
-            self.assertEqual(
-                w.header_width("browse"), w.HEADER_WIDTH + len("browse") * 8 + 12
-            )
-            args, _ = w.plan({"browse": []}, "browse", set(), 1000)
+            self.assertEqual(w.header_width("browse"), w.HEADER_WIDTH)
+            args, _ = w.plan({"browse": []}, "browse", set())
             props = sets(args)[w.header("browse")]
             self.assertIn("icon=4", props)
-            self.assertIn("label=browse", props)
-            self.assertIn("label.drawing=on", props)
+            self.assertNotIn("label=browse", props)
+            self.assertIn("label.drawing=off", props)
             self.assertIn("icon.background.drawing=on", props)
             self.assertIn("icon.background.height=" + str(w.ROW_HEIGHT), props)
             self.assertIn("icon.background.corner_radius=0", props)
@@ -151,18 +97,15 @@ class SquareComponentTests(unittest.TestCase):
             w, "WORKSPACE_SHORTCUTS", {"1": "1", "browse": "4", "jobs": "7"}
         ):
             args, _ = w.plan(
-                {"1": [], "browse": [], "jobs": [], "unbound": []},
-                "browse",
-                set(),
-                1000,
+                {"1": [], "browse": [], "jobs": [], "unbound": []}, "browse", set()
             )
             props = sets(args)
             self.assertIn("icon=1", props[w.header("1")])
             self.assertIn("label.drawing=off", props[w.header("1")])
             self.assertIn("icon=7", props[w.header("jobs")])
-            self.assertIn("label=jobs", props[w.header("jobs")])
+            self.assertNotIn("label=jobs", props[w.header("jobs")])
             self.assertIn("icon.drawing=off", props[w.header("unbound")])
-            self.assertIn("label=unbound", props[w.header("unbound")])
+            self.assertNotIn("label=unbound", props[w.header("unbound")])
             self.assertTrue(
                 all(arg.endswith("=0") for arg in args if "corner_radius=" in arg)
             )
@@ -175,9 +118,9 @@ class SquareComponentTests(unittest.TestCase):
 
 
 class NamedWorkspaceTests(unittest.TestCase):
-    def test_named_headers_reserve_space_in_rendering_and_budget(self):
+    def test_named_workspace_titles_are_hidden_at_fixed_width(self):
         groups = {"browse": [], "os finances": [], "warrior v2": []}
-        args, *_ = w.plan(groups, "browse", set(), 1000)
+        args, *_ = w.plan(groups, "browse", set())
         for name in groups:
             with self.subTest(workspace=name):
                 start = args.index(w.header(name), args.index("--add"))
@@ -185,12 +128,8 @@ class NamedWorkspaceTests(unittest.TestCase):
                     args.index("--add", start) if "--add" in args[start:] else len(args)
                 )
                 widths = [arg for arg in args[start:end] if arg.startswith("width=")]
-                self.assertEqual(int(widths[-1].split("=")[1]), w.header_width(name))
-                self.assertGreater(w.header_width(name), w.HEADER_WIDTH)
-        self.assertGreater(
-            sum(w.group_width(apps, 0, name) for name, apps in groups.items()),
-            len(groups) * (w.HEADER_WIDTH + w.GROUP_GAP),
-        )
+                self.assertEqual(int(widths[-1].split("=")[1]), w.HEADER_WIDTH)
+                self.assertEqual(w.workspace_title(name), "")
 
 
 class NativeGeometryTests(unittest.TestCase):
@@ -250,14 +189,11 @@ class NativeGeometryTests(unittest.TestCase):
         with (
             patch.object(w, "geometry", side_effect=[ValueError(), [DISPLAY]]),
             patch.object(w, "save_topology"),
-            patch.object(w, "save_viewports"),
             patch.object(w, "load_widths", return_value={}),
-            patch.object(w, "load_viewports", return_value={}),
             patch.object(w, "save_widths"),
             patch.object(w, "lock", return_value=contextlib.nullcontext()),
             patch.object(w, "query", return_value={"items": ["apple"]}),
             patch.object(w, "load_widths", return_value={}),
-            patch.object(w, "load_viewports", return_value={}),
             patch.object(w, "selection_args", return_value=[]),
             patch.object(w, "inventory", return_value=[(DISPLAY, {}, "")]),
             patch.object(w, "run") as run,
@@ -535,15 +471,7 @@ class SelectionTests(unittest.TestCase):
             self.assertTrue(all(name not in expected for name in self.names()))
             with patch.object(w, "query", return_value=[{"workspace": "1"}]) as query:
                 w.select()
-            self.assertEqual(
-                set(sets(run.call_args.args[0])),
-                expected
-                | {
-                    w.item_id("gap", "1", display=3),
-                    w.item_id("entry", "1", display=3),
-                    "wsc.overflow.d3",
-                },
-            )
+            self.assertEqual(set(sets(run.call_args.args[0])), expected)
             query.assert_called_once()
 
     def test_rapid_stale_callbacks_always_read_latest_and_clear_old_selection(self):
@@ -822,22 +750,22 @@ class AppIconTests(unittest.TestCase):
             ):
                 self.assertEqual(w.load_icon_map(), {"Safe": ":default:"})
 
-    def test_inline_popups_overflow_and_migration_clear_all_images(self):
+    def test_inline_popups_and_migration_clear_all_images(self):
         groups, _ = snapshot([window(bundle="com.openai.chat", name="ChatGPT")])
-        for budget in (600, 80):
-            first, _ = w.plan(groups, "1", {"apple"}, budget)
-            existing = set(sets(first)) | {"apple"}
-            args, icons = w.plan(groups, "1", existing, budget)
-            props = sets(args)
-            self.assertNotIn("--add", args)
-            self.assertFalse(any("=app." in prop for prop in args))
-            for name, (glyph, font) in icons.items():
-                for prop in w.clear_images() + [
-                    "icon=" + glyph,
-                    "icon.font=" + font,
-                    "icon.color=" + w.TEXT,
-                ]:
-                    self.assertIn(prop, props[name])
+        first, _ = w.plan(groups, "1", {"apple"})
+        existing = set(sets(first)) | {"apple"}
+        args, icons = w.plan(groups, "1", existing)
+        props = sets(args)
+        self.assertNotIn("--add", args)
+        self.assertFalse(any("=app." in prop for prop in args))
+        for name, (glyph, font) in icons.items():
+            for prop in w.clear_images() + [
+                "icon=" + glyph,
+                "icon.font=" + font,
+                "icon.color=" + w.TEXT,
+            ]:
+                self.assertIn(prop, props[name])
+
 
 
 class MultiDisplayTests(unittest.TestCase):
@@ -909,20 +837,17 @@ class MultiDisplayTests(unittest.TestCase):
                 )
         self.assertEqual(args.count("--reorder"), 1)
 
-    def test_unique_ids_per_panel_overflow_and_hotplug_cleanup(self):
+    def test_unique_ids_per_panel_and_hotplug_cleanup(self):
         groups = {"same": [("org.test.App", "Test", 1)], "empty": []}
         external = dict(DISPLAY, arrangement=7, screen=1, left=132)
         states = [(DISPLAY, groups, "same"), (external, groups, "empty")]
         first, images = w.plan_all(states, {"apple"})
         props = sets(first)
-        self.assertIn("wsc.overflow.d7", props)
-        self.assertIn("drawing=off", props["wsc.overflow.d1"])
+        self.assertFalse(any(name.startswith("wsc.overflow") for name in props))
         for name in props:
             did = 7 if name.endswith(".d7") else 1
             self.assertIn("display=" + str(did), props[name])
-        self.assertEqual(
-            len(images), 5
-        )  # two popups, two inline glyphs, narrow fallback app
+        self.assertEqual(len(images), 4)
         existing = set(props) | {"apple"}
         refresh, _ = w.plan_all(states, existing)
         self.assertNotIn("--add", refresh)
@@ -1009,7 +934,7 @@ class MembershipTests(unittest.TestCase):
         )
         self.assertEqual(list(groups), ["1", "empty"])
         self.assertEqual(groups["empty"], [])
-        args, _ = w.plan(groups, focused, {"apple"}, 600)
+        args, _ = w.plan(groups, focused, {"apple"})
         self.assertNotIn("icon.color=" + w.YELLOW, args)
 
     def test_no_displays_never_invents_workspaces(self):
@@ -1017,29 +942,25 @@ class MembershipTests(unittest.TestCase):
             self.assertEqual(w.inventory([]), [])
         query.assert_not_called()
 
-    def test_compact_popup_keeps_all_workspaces_and_monochrome_apps(self):
+    def test_compact_layout_keeps_all_workspaces_and_apps_inline(self):
         groups, _ = snapshot([window()])
-        args, images = w.plan(groups, "1", {"apple"}, 80)
+        args, _ = w.plan(groups, "1", {"apple"})
         props = sets(args)
-        self.assertIn("icon=▾", props["wsc.overflow"])
-        for ws in groups:
-            self.assertIn("drawing=off", props[w.header(ws)])
-            self.assertIn("label=Workspace " + ws, props[w.item_id("entry", ws)])
-        self.assertIn(
-            "workspace_menus.py toggle wsc.overflow", " ".join(props["wsc.overflow"])
-        )
-        zero, _ = w.plan(groups, "1", {"apple"}, 0)
-        self.assertNotIn("wsc.overflow", sets(zero))
-        self.assertTrue(all("drawing=off" in sets(zero)[w.header(ws)] for ws in groups))
+        self.assertFalse(any("Extras" in prop for prop in args))
+        self.assertFalse(any(name.startswith("wsc.overflow") for name in props))
+        for ws, apps in groups.items():
+            self.assertIn("drawing=on", props[w.header(ws)])
+            for bundle, _, _ in apps:
+                self.assertIn("drawing=on", props[w.item_id("app", ws, bundle)])
 
     def test_large_workspace_keeps_complete_right_click_inventory(self):
         groups = {"1": [(str(i), "App", i + 1) for i in range(50)], "2": []}
-        args, _ = w.plan(groups, "1", set(), 300, 1)
+        args, _ = w.plan(groups, "1", set(), 1)
         self.assertEqual(sum(n.startswith("wsc.popup.") for n in sets(args)), 50)
 
     def test_brackets_use_explicit_membership_and_fixed_gaps(self):
         groups, _ = snapshot([window()])
-        args, _ = w.plan(groups, "1", {"apple"}, 600)
+        args, _ = w.plan(groups, "1", {"apple"})
         index = args.index("bracket")
         self.assertEqual(
             args[index + 1 : index + 4],
@@ -1051,10 +972,10 @@ class MembershipTests(unittest.TestCase):
 
     def test_new_app_item_rebuilds_bracket_before_removing_old_members(self):
         groups, _ = snapshot([window()])
-        first, _ = w.plan(groups, "1", {"apple"}, 600)
+        first, _ = w.plan(groups, "1", {"apple"})
         existing = set(sets(first)) | {"apple"}
         groups, _ = snapshot([window(), window(bundle="org.new", number=2)])
-        args, _ = w.plan(groups, "1", existing, 600)
+        args, _ = w.plan(groups, "1", existing)
         bracket = w.item_id("group", "1")
         remove = args.index("--remove")
         self.assertEqual(args[remove + 1], bracket)
@@ -1077,10 +998,10 @@ class MembershipTests(unittest.TestCase):
         ws = "x'; touch /tmp/nope; #"
         bundle = "org.test.'; $bad"
         groups, _ = snapshot([window(ws, bundle, "Name ' $x")])
-        args, _ = w.plan(groups, ws, {"apple"}, 600)
+        args, _ = w.plan(groups, ws, {"apple"})
         for name in sets(args):
             self.assertRegex(
-                name, r"^(space\.[1-7]|wsc\.overflow|wsc\.[a-z]+\.[a-f0-9]{24})$"
+                name, r"^(space\.[1-7]|wsc\.[a-z]+\.[a-f0-9]{24})$"
             )
         props = sets(args)[w.header(ws)]
         click = next(p.split("=", 1)[1] for p in props if p.startswith("click_script="))
@@ -1107,7 +1028,7 @@ class MembershipTests(unittest.TestCase):
 
     def test_monochrome_icons_geometry_selection(self):
         groups, _ = snapshot([window()])
-        args, images = w.plan(groups, "1", {"apple"}, 600)
+        args, images = w.plan(groups, "1", {"apple"})
         props = sets(args)
         self.assertIn("background.color=" + w.ACTIVE, props[w.item_id("group", "1")])
         self.assertIn(
@@ -1129,15 +1050,15 @@ class MembershipTests(unittest.TestCase):
 
     def test_refresh_does_not_queue_dynamic_width_animations(self):
         groups, _ = snapshot([window()])
-        first, _ = w.plan(groups, "1", {"apple"}, 600)
+        first, _ = w.plan(groups, "1", {"apple"})
         existing = set(sets(first)) | {"apple"}
-        refresh, _ = w.plan(groups, "1", existing, 600)
+        refresh, _ = w.plan(groups, "1", existing)
         self.assertFalse(any(prop.startswith("width=") for prop in refresh))
         self.assertNotIn("--add", refresh)
 
     def test_removals_moves_and_group_order(self):
         old, _ = snapshot([window()])
-        previous, _ = w.plan(old, "1", {"apple"}, 600)
+        previous, _ = w.plan(old, "1", {"apple"})
         existing = set(sets(previous)) | {
             "apple",
             "clock",
@@ -1150,7 +1071,7 @@ class MembershipTests(unittest.TestCase):
             "unrelated",
         }
         new, _ = snapshot([window("2")])
-        args, _ = w.plan(new, "2", existing, 600)
+        args, _ = w.plan(new, "2", existing)
         removals = [args[i + 1] for i, value in enumerate(args) if value == "--remove"]
         self.assertEqual(
             set(removals),
@@ -1176,24 +1097,6 @@ class MembershipTests(unittest.TestCase):
         self.assertEqual(order[-5:], ["clock", "date", "battery", "ram", "cpu"])
         self.assertNotIn("unrelated", removals)
 
-    def test_overflow_discloses_every_workspace_with_safe_click_targets(self):
-        groups = {str(i): [] for i in range(8)}
-        args, _ = w.plan(groups, "7", set(), 600, 1)
-        props = sets(args)
-        for ws in groups:
-            entry = props[w.item_id("entry", ws, display=1)]
-            self.assertIn(
-                "click_script="
-                + w.dismiss_before(w.command(w.AEROSPACE, "workspace", ws)),
-                entry,
-            )
-
-    def test_display_budget_and_fallback(self):
-        for left in (20, 300, 650, 900):
-            self.assertEqual(
-                w.inline_budget({**DISPLAY, "left": left}), max(0, left - 80)
-            )
-
     def test_unavailable_preserves_membership_then_recovers(self):
         groups, _ = snapshot([window()])
         existing = {"apple", "space.1", w.item_id("app", "1", "org.test.App")}
@@ -1210,9 +1113,7 @@ class MembershipTests(unittest.TestCase):
             ),
             patch.object(w, "save_topology"),
             patch.object(w, "geometry", return_value=[DISPLAY]),
-            patch.object(w, "save_viewports"),
             patch.object(w, "load_widths", return_value={}),
-            patch.object(w, "load_viewports", return_value={}),
             patch.object(w, "save_widths"),
             patch.object(w, "inventory", side_effect=ValueError),
             patch.object(w, "run") as run,
@@ -1238,11 +1139,8 @@ class MembershipTests(unittest.TestCase):
             patch.object(w, "selection_args", return_value=[]),
             patch.object(w, "geometry", return_value=[DISPLAY]),
             patch.object(w, "inventory", return_value=[(DISPLAY, groups, "1")]),
-            patch.object(w, "save_viewports"),
             patch.object(w, "load_widths", return_value={}),
-            patch.object(w, "load_viewports", return_value={}),
             patch.object(w, "save_widths"),
-            patch.object(w, "inline_budget", return_value=600),
             patch.object(w, "run") as run,
         ):
             w.render()
@@ -1254,7 +1152,6 @@ class MembershipTests(unittest.TestCase):
             patch.object(w, "lock", return_value=contextlib.nullcontext()),
             patch.object(w, "query", return_value={"items": ["apple"]}),
             patch.object(w, "load_widths", return_value={}),
-            patch.object(w, "load_viewports", return_value={}),
             patch.object(w, "selection_args", return_value=[]),
             patch.object(w, "geometry", return_value=[DISPLAY]),
             patch.object(w, "inventory", return_value=[(DISPLAY, groups, "1")]),

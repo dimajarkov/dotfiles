@@ -102,14 +102,14 @@ class LabelStoreTests(unittest.TestCase):
 
 
 class LabelRenderingTests(unittest.TestCase):
-    def test_alias_keeps_identity_badge_and_complete_app_popup(self):
+    def test_aliases_stay_editable_but_workspace_names_are_hidden(self):
         groups = {"1": [], "os-finances": [("org.app", "Example", 7)]}
         aliases = {"1": "Mail", "os-finances": "Finance notes"}
-        args, _ = w.plan(groups, "os-finances", set(), 1000, 1, aliases=aliases)
+        args, _ = w.plan(groups, "os-finances", set(), 1, aliases=aliases)
         props = properties(args)
         self.assertIn("icon=1", props[w.header("1", 1)])
-        self.assertIn("label=Mail", props[w.header("1", 1)])
-        self.assertIn("label=Finance notes", props[w.header("os-finances", 1)])
+        self.assertNotIn("label=Mail", props[w.header("1", 1)])
+        self.assertNotIn("label=Finance notes", props[w.header("os-finances", 1)])
         self.assertIn(
             "label=Example", props[w.item_id("popup", "os-finances", "org.app", 1)]
         )
@@ -124,41 +124,32 @@ class LabelRenderingTests(unittest.TestCase):
         self.assertIn("workspace os-finances", click)
         self.assertNotIn("Finance notes", click)
 
-    def test_only_changed_header_width_is_written_and_narrow_actions_exist(self):
+    def test_aliases_do_not_change_header_width_or_edit_actions(self):
         widths = {}
-        initial, _ = w.plan({"1": [], "2": []}, "1", set(), 1000, 1, widths=widths)
+        initial, _ = w.plan({"1": [], "2": []}, "1", set(), 1, widths=widths)
         existing = set(properties(initial))
         updated, _ = w.plan(
             {"1": [], "2": []},
             "1",
             existing,
-            1000,
             1,
             aliases={"1": "Mail"},
             widths=widths,
         )
         props = properties(updated)
-        self.assertIn("width=88", props[w.header("1", 1)])
+        self.assertFalse(any(p.startswith("width=") for p in props[w.header("1", 1)]))
         self.assertFalse(any(p.startswith("width=") for p in props[w.header("2", 1)]))
         again, _ = w.plan(
             {"1": [], "2": []},
             "1",
             existing,
-            1000,
             1,
             aliases={"1": "Mail"},
             widths=widths,
         )
         self.assertFalse(any(p.startswith("width=") for p in again))
-        narrow, _ = w.plan(
-            {"1": [], "2": []}, "1", existing, 60, 1, aliases={"1": "Mail"}
-        )
-        props = properties(narrow)
         self.assertIn(
-            "label=Rename Mail…", props[w.item_id("renameentry", "1", display=1)]
-        )
-        self.assertIn(
-            "label=Rename 2…", props[w.item_id("renameentry", "2", display=1)]
+            "label=Rename label…", props[w.item_id("rename", "1", display=1)]
         )
 
 
@@ -378,13 +369,13 @@ class LabelReconciliationTests(unittest.TestCase):
                 store.update("1", "Secret finance", {"1", "2"}, 0)
                 w.reconcile()
                 first_changed = batches[-1]
-                self.assertIn(
+                self.assertNotIn(
                     "label=Secret finance", properties(first_changed)[w.header("1", 1)]
                 )
-                self.assertEqual(actual_widths[w.header("1", 1)], 208)
+                self.assertEqual(actual_widths[w.header("1", 1)], 28)
                 self.assertNotIn("--remove", first_changed)
                 self.assertIn(
-                    w.item_id("renameentry", "1", display=1), properties(first_changed)
+                    w.item_id("rename", "1", display=1), properties(first_changed)
                 )
                 w.reconcile()
                 self.assertFalse(any(p.startswith("width=") for p in batches[-1]))

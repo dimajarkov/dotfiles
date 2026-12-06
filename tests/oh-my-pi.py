@@ -46,18 +46,19 @@ class OhMyPiTests(unittest.TestCase):
         ).stdout
 
     def test_binary_starts(self):
-        self.assertEqual(self.run_omp("--version").strip(), "omp/19.3.0")
+        self.assertEqual(self.run_omp("--version").strip(), "omp/19.4.4")
         self.assertIn("USAGE", self.run_omp("--help"))
 
     def test_declared_settings_are_effective(self):
         settings = json.loads(self.run_omp("config", "list", "--json"))
         expected = {
             "modelRoles": {
-                "default": "openai-codex/gpt-6.2-astra:medium",
-                "smol": "openai-codex/gpt-6-luna",
+                "default": "antigravity-cli/gemini-4-neon:medium",
+                "smol": "antigravity-cli/gemini-4-neon:low",
             },
+            "task.maxConcurrency": 4,
             "task.agentModelOverrides": {
-                role: "openai-codex/gpt-6.2-sol:medium"
+                role: "antigravity-cli/gemini-4-neon:medium"
                 for role in (
                     "task",
                     "scout",
@@ -68,9 +69,11 @@ class OhMyPiTests(unittest.TestCase):
                     "verifier",
                 )
             },
+            "retry.modelFallback": False,
             "modelRoleStorage": "global",
             "defaultThinkingLevel": "medium",
             "enabledModels": [
+                "antigravity-cli/gemini-4-neon",
                 "openai-codex/gpt-6.2-astra",
                 "openai-codex/gpt-6.2-sol",
                 "openai-codex/gpt-6-luna",

@@ -1,0 +1,39 @@
+#!/bin/sh
+# Workaround for https://github.com/can1357/oh-my-pi/issues/21562 on macOS:
+# 1. Force agy to read/write OAuth credentials in the isolated file under --gemini-dir
+#    instead of the shared macOS Keychain.
+# 2. Drop --app-data-dir (OMP passes an absolute path that agy joins onto --gemini-dir),
+#    so agy defaults to relative "antigravity-cli" under --gemini-dir.
+set -eu
+
+export AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1
+
+AGY_BIN="${OMP_AGY_BIN:-$HOME/.local/bin/agy}"
+if [ ! -x "$AGY_BIN" ]; then
+  echo "omp-agy-wrapper: agy binary not found at $AGY_BIN" >&2
+  exit 127
+fi
+
+set -- "$@" "__OMP_AGY_END__"
+skip_next=0
+while [ "$1" != "__OMP_AGY_END__" ]; do
+  arg=$1
+  shift
+  if [ "$skip_next" -eq 1 ]; then
+    skip_next=0
+    continue
+  fi
+  case "$arg" in
+    --app-data-dir)
+      skip_next=1
+      ;;
+    --app-data-dir=*)
+      ;;
+    *)
+      set -- "$@" "$arg"
+      ;;
+  esac
+done
+shift
+
+exec "$AGY_BIN" "$@"

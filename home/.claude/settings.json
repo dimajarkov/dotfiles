@@ -1,5 +1,5 @@
 {
-  "model": "fable[1m]",
+  "model": "opus[1m]",
   "hooks": {
     "SessionStart": [
       {
@@ -32,6 +32,12 @@
         ]
       }
     ]
+  },
+  "effortLevel": "high",
+  "statusLine": {
+    "type": "command",
+    "command": "~/.claude/statusline.sh",
+    "refreshInterval": 5
   },
   "autoUpdatesChannel": "stable",
   "tui": "fullscreen",

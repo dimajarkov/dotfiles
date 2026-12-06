@@ -16,10 +16,12 @@ Opening a repository trusts its project configuration, extensions, hooks, and MC
 
 - `home/.omp/agent/config.yml` is linked to `~/.omp/agent/config.yml`.
 - `home/AGENTS.md` is linked to the native `~/.omp/agent/AGENTS.md` instruction file.
+- `home/.omp/agent/agents/{browser_debugger,verifier}.md` are linked to `~/.omp/agent/agents/`.
+- `home/.local/bin/omp-agy-wrapper` is linked to `~/.local/bin/omp-agy-wrapper` and exported via `PI_AGY_PATH` in `home.nix` as a macOS workaround for `can1357/oh-my-pi#21562` (forces file token storage and strips OMP's absolute `--app-data-dir` flag).
 - OMP discovers the shared `~/.agents/skills` directory through its enabled Agents user provider.
-- OMP defaults to `openai-codex/gpt-6.2-sol` for the main session and task-agent overrides; Pi separately defaults to `openai-codex/gpt-6.2-astra`.
+- OMP defaults to `antigravity-cli/gemini-4-neon:medium` for the main session and all 7 task-agent overrides (`task`, `scout`, `sonic`, `reviewer`, `security-reviewer`, `browser_debugger`, `verifier`), with `task.maxConcurrency: 4` and `retry.modelFallback: false`; Pi separately defaults to `openai-codex/gpt-6.2-astra`.
   Both keep medium thinking, hidden thinking blocks, and all-message steering/follow-up queues.
-  OMP's lightweight `smol` role remains `openai-codex/gpt-6-luna`.
+  OMP's lightweight `smol` role uses `antigravity-cli/gemini-4-neon:low`; `openai-codex/*` models remain in `enabledModels` as a manual `/model` escape hatch.
 - The built-in `titanium` and `light` themes follow the terminal's detected appearance.
 - Startup update checks and automatic binary updates are disabled because Nix owns the executable.
 

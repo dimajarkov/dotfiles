@@ -1,18 +1,22 @@
 modelRoles:
-  smol: openai-codex/gpt-6-luna
-  default: openai-codex/gpt-6.2-sol
+  smol: antigravity-cli/gemini-4-neon:low
+  default: antigravity-cli/gemini-4-neon:medium
 modelRoleStorage: global
 defaultThinkingLevel: medium
 task:
+  maxConcurrency: 4
   agentModelOverrides:
-    task: openai-codex/gpt-6.2-sol:medium
-    scout: openai-codex/gpt-6.2-sol:medium
-    sonic: openai-codex/gpt-6.2-sol:medium
-    reviewer: openai-codex/gpt-6.2-sol:medium
-    security-reviewer: openai-codex/gpt-6.2-sol:medium
-    browser_debugger: openai-codex/gpt-6.2-sol:medium
-    verifier: openai-codex/gpt-6.2-sol:medium
+    task: antigravity-cli/gemini-4-neon:medium
+    scout: antigravity-cli/gemini-4-neon:medium
+    sonic: antigravity-cli/gemini-4-neon:medium
+    reviewer: antigravity-cli/gemini-4-neon:medium
+    security-reviewer: antigravity-cli/gemini-4-neon:medium
+    browser_debugger: antigravity-cli/gemini-4-neon:medium
+    verifier: antigravity-cli/gemini-4-neon:medium
+retry:
+  modelFallback: false
 enabledModels:
+  - antigravity-cli/gemini-4-neon
   - openai-codex/gpt-6.2-astra
   - openai-codex/gpt-6.2-sol
   - openai-codex/gpt-6-luna

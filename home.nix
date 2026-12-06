@@ -131,6 +131,8 @@ in {
     enableCompletion = false;
     envExtra = ''
       export NOSYSZSHRC=1
+      # Workaround for can1357/oh-my-pi#21562 on macOS (isolated file token storage + --app-data-dir).
+      export PI_AGY_PATH="$HOME/.local/bin/omp-agy-wrapper"
     '' + hunkTurnReviewEnvironment;
     autosuggestion.enable = true;
     syntaxHighlighting.enable = true;
@@ -192,6 +194,12 @@ in {
 
       awstatus() {
         bun run supabase:worktree status
+      }
+
+      # Workaround: agy 1.5.25 ignores SSH_TTY on macOS when Keychain is unlocked,
+      # breaking omp's isolated file-based Antigravity CLI login and credential staging.
+      omp() {
+        AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 command omp "$@"
       }
     '' + hunkTurnReviewEnvironment;
     shellAliases = {
@@ -400,15 +408,33 @@ in {
     if [ -f "$config_path" ] && [ ! -L "$config_path" ] && /usr/bin/cmp -s "$config_path" "$config_source"; then
       /bin/rm -- "$config_path"
     fi
+
+    herdr_app_keys_path="${config.home.homeDirectory}/.config/herdr-app/keys.json"
+    herdr_app_keys_source="${dotfiles}/home/.config/herdr-app/keys.json"
+    if [ -f "$herdr_app_keys_path" ] && [ ! -L "$herdr_app_keys_path" ] && /usr/bin/cmp -s "$herdr_app_keys_path" "$herdr_app_keys_source"; then
+      /bin/rm -- "$herdr_app_keys_path"
+    fi
+
+    herdr_app_layout_path="${config.home.homeDirectory}/.config/herdr-app/layouts/personal.json"
+    herdr_app_layout_source="${dotfiles}/home/.config/herdr-app/layouts/personal.json"
+    if [ -f "$herdr_app_layout_path" ] && [ ! -L "$herdr_app_layout_path" ] && /usr/bin/cmp -s "$herdr_app_layout_path" "$herdr_app_layout_source"; then
+      /bin/rm -- "$herdr_app_layout_path"
+    fi
   '';
 
   home.file.".local/bin/pi".source = piUpstream + "/bin/pi";
   home.file.".local/bin/omp".source = ohMyPi + "/bin/omp";
+  home.file.".local/bin/omp-agy-wrapper".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.local/bin/omp-agy-wrapper";
   # OMP preserves writable config symlinks, including its runtime settings edits.
   home.file.".omp/agent/config.yml".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/config.yml";
   home.file.".omp/agent/AGENTS.md".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/AGENTS.md";
+  home.file.".omp/agent/agents/browser_debugger.md".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/agents/browser_debugger.md";
+  home.file.".omp/agent/agents/verifier.md".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.omp/agent/agents/verifier.md";
   home.file.".local/bin/owc-container-ready".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.local/bin/owc-container-ready";
   home.file.".local/bin/docker".source =
@@ -556,6 +582,14 @@ in {
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/nvim";
   home.file.".config/herdr".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr";
+  home.file.".config/herdr-app/keys.json".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/keys.json";
+  home.file.".config/herdr-app/layouts/personal.json".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/layouts/personal.json";
+  home.file.".config/herdr-app/mods/smart-scroll/mod.json".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/smart-scroll/mod.json";
+  home.file.".config/herdr-app/mods/smart-scroll/main.js".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/smart-scroll/main.js";
   home.file.".config/hunk/config.toml".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/hunk/config.toml";
   home.file."AGENTS.md".source =
@@ -582,6 +616,10 @@ in {
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.agents/skills/one-bin/scripts/one-bin.mjs";
   home.file.".claude/settings.json".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.claude/settings.json";
+  home.file.".claude/statusline.sh".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.claude/statusline.sh";
+  home.file.".gemini/antigravity-cli/statusline.sh".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.gemini/antigravity-cli/statusline.sh";
   home.file.".claude/CLAUDE.md".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/AGENTS.md";
   home.file.".claude/skills/browser-routing".source =

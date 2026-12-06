@@ -2,13 +2,13 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "oh-my-pi";
-  version = "19.3.0";
+  version = "19.4.4";
 
   # Official standalone Apple Silicon build, pinned to its immutable build ID.
   # SHA-256 is published by the upstream build service's release API.
   src = fetchurl {
-    url = "https://build.stencil.so/d/omp/20261129-003145-828ffec/omp-darwin-arm64";
-    hash = "sha256-QnLr+1AZiZnF3ON4n0MdaA175Tyngqvj0I2o4YY2bYM=";
+    url = "https://build.stencil.so/d/omp/20261204-190745-a9fcb2a/omp-darwin-arm64";
+    hash = "sha256-ah4Ax8/FUBnk3QZM404TdD80JdFtumctA1RB5oNXHls=";
   };
 
   dontUnpack = true;

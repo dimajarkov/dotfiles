@@ -15,7 +15,7 @@ def host_id(name):
     return (
         isinstance(name, str)
         and re.fullmatch(
-            r"(?:wsc\.space\.[a-f0-9]{24}(?:\.d[1-9][0-9]*)?|space\.[1-7]|wsc\.overflow(?:\.d[1-9][0-9]*)?)",
+            r"(?:wsc\.space\.[a-f0-9]{24}(?:\.d[1-9][0-9]*)?|space\.[1-7])",
             name,
         )
         is not None

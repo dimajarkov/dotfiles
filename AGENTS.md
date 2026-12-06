@@ -9,9 +9,8 @@ Deliberate decisions in this repo - do NOT silently revert them:
 
 When a command needs a password, sudo authentication, an interactive login, MFA, or browser/device authorization, run it in a dedicated Herdr pane so the user can complete authentication directly.
 
-- Check `HERDR_ENV=1` and read the `herdr` skill before controlling panes; use the installed CLI help for current syntax.
-- Create a sibling shell pane in the current tab and working directory, with `--no-focus`; use the pane ID returned by Herdr for all subsequent commands.
-- Run the intended command there and tell the user which pane to open, what command is running, and what authentication step needs their attention.
+- Use the `herdr-app` and `herdr-core` (`hc`) skills (`herdr-app ls` / `herdr-app status`) to inspect the running Herdr window and open a sibling pane (`herdr-app do terminal.open` with `"place": "right"` and an explicit `"name"` and `"argv"`).
+- Tell the user which pane to open, what command is running, and what authentication step needs their attention.
 - Let the user enter secrets and approve authentication themselves.
   Never request credentials in chat, send them through tool calls, or capture or repeat passwords, tokens, MFA codes, or recovery codes.
 - Keep the original command running while the user authenticates; inspect its non-sensitive result and exit status before continuing.
