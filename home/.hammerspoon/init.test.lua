@@ -895,7 +895,6 @@ if mode == "search" then
   assertSearchMenu("h", nil, { "Tabs", "Split Current Page" })
   assertSearchMenu("v", nil, { "Tabs", "Split Current Page" })
   assertSearchMenu("-", nil, { "Tabs", "Split Current Page" })
-  assertSearchMenu("f", nil, { "Tabs", "Separate Split Tabs" })
 
   -- Directional navigation: l/; focus left/right split panes; j/k move next/prev tab.
   assertSearchMenu("l", nil, { "Tabs", "Focus Left Page" })
@@ -1177,7 +1176,73 @@ if mode == "search" then
     "Overflowing AX frame must be clamped to window bounds"
   )
 
-  -- 10. Switching away from Search hides the highlight.
+  -- 10. Tab+f toggles Herdr-style pane zoom via AXSplitter without separating tabs.
+  _G.searchNavigation.resetState()
+  local splitterValue = 50
+  local mockSplitter = {
+    AXRole = "AXSplitter",
+    AXFrame = { x = 597, y = 8, w = 7, h = 784 },
+    attributeValue = function(self, name)
+      if name == "AXValue" then
+        return splitterValue
+      end
+      return self[name]
+    end,
+    performAction = function(_, action)
+      if action == "AXIncrement" then
+        splitterValue = math.min(80, splitterValue + 5)
+      elseif action == "AXDecrement" then
+        splitterValue = math.max(20, splitterValue - 5)
+      end
+    end,
+  }
+  local splitHosting = element({
+    AXRole = "AXGroup",
+    AXSubrole = "AXHostingView",
+    AXChildren = { cardLeftPane, mockSplitter, cardRightPane },
+  })
+  mockAxWinElement = element({
+    AXRole = "AXWindow",
+    AXChildren = { splitHosting },
+  })
+  -- Right pane focused at 50/50: Tab+f enlarges right pane (splitter -> 20) without calling Separate Split Tabs.
+  mockAxAppElement = element({ AXFocusedUIElement = cardWebArea })
+  selectedMenuItems = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.f)) == true)
+  assert(#selectedMenuItems == 0, "Tab+f must not call Separate Split Tabs")
+  assert(splitterValue == 20, "Tab+f on right pane must shrink left side to 20, got " .. tostring(splitterValue))
+
+  -- Pressing Tab+f again restores the original 50/50 split.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.f)) == true)
+  assert(splitterValue == 50, "Second Tab+f must restore original 50 split, got " .. tostring(splitterValue))
+
+  -- Custom 45/55 split with left pane focused: Tab+f zooms left pane (splitter -> 80),
+  -- then switching to right pane and pressing Tab+f zooms right pane (splitter -> 20),
+  -- then pressing Tab+f again restores original 45/55 split.
+  splitterValue = 45
+  mockAxAppElement = element({ AXFocusedUIElement = leftWebArea })
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.f)) == true)
+  assert(splitterValue == 80, "Tab+f on left pane must expand left side to 80, got " .. tostring(splitterValue))
+  mockAxAppElement = element({ AXFocusedUIElement = cardWebArea })
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.f)) == true)
+  assert(splitterValue == 20, "Tab+f after focusing right pane must zoom right pane to 20, got " .. tostring(splitterValue))
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.f)) == true)
+  assert(splitterValue == 45, "Tab+f again must restore original 45 split, got " .. tostring(splitterValue))
+
+  -- Single unsplit pane (no splitter): Tab+f is a no-op.
+  mockAxWinElement = element({ AXRole = "AXWindow", AXChildren = {} })
+  selectedMenuItems = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.f)) == true)
+  assert(#selectedMenuItems == 0, "Tab+f with no splitter must be a no-op")
+  mockAxWinElement = nil
+
+  -- 11. Switching away from Search hides the highlight.
   frontmostBundleID = "com.apple.Terminal"
   assert(_G.searchNavigation.refreshHighlight() == false)
   assert(canvasVisible == false)

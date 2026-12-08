@@ -2059,6 +2059,9 @@ local SEARCH_SETTLE_DELAYS = { 0.01, 0.04, 0.10, 0.22 }
 local SEARCH_CARD_CORNER_RADIUS = 10
 local SEARCH_SPLIT_GAP = 8
 local SEARCH_OPTIMISTIC_TTL = 0.25
+local SEARCH_SPLITTER_MIN = 20
+local SEARCH_SPLITTER_MAX = 80
+local SEARCH_SPLITTER_STEP = 5
 
 local searchSidebarMode = false
 local searchSidebarPid = nil
@@ -2067,6 +2070,7 @@ local searchObservedCardInset = nil
 local searchSessionCache = { mtime = nil, data = nil }
 local searchOptimisticRect = nil
 local searchLastDragRefreshAt = 0
+local searchZoomState = nil
 
 local function stopSearchAxObserver()
   if searchNavigation.axObserver then
@@ -2078,6 +2082,13 @@ local function stopSearchAxObserver()
   end
 end
 
+local function stopSearchZoomTimer()
+  if searchNavigation.zoomTimer then
+    searchNavigation.zoomTimer:stop()
+    searchNavigation.zoomTimer = nil
+  end
+end
+
 local function cleanupSearchResources()
   if searchNavigation.settleTimers then
     for _, timer in ipairs(searchNavigation.settleTimers) do
@@ -2085,6 +2096,7 @@ local function cleanupSearchResources()
     end
     searchNavigation.settleTimers = nil
   end
+  stopSearchZoomTimer()
   if searchNavigation.pollTimer then
     searchNavigation.pollTimer:stop()
     searchNavigation.pollTimer = nil
@@ -2116,6 +2128,7 @@ local function cleanupSearchResources()
   end
   searchLastCanvasState = nil
   searchOptimisticRect = nil
+  searchZoomState = nil
 end
 
 cleanupSearchResources()
@@ -2714,14 +2727,279 @@ local function startSearchPoller()
   end)
 end
 
+local function collectSearchSplittersFromAX(win, winFrame)
+  if not win or not hs.axuielement or not hs.axuielement.windowElement then
+    return {}
+  end
+  local okWin, axWin = pcall(hs.axuielement.windowElement, win)
+  if not okWin or not axWin then
+    return {}
+  end
+
+  local splitters = {}
+  local function scan(el, depth)
+    if not el or depth > 4 then
+      return
+    end
+    local kids = axAttribute(el, "AXChildren")
+    if type(kids) ~= "table" then
+      return
+    end
+    for _, child in ipairs(kids) do
+      local role = axAttribute(child, "AXRole")
+      local subrole = axAttribute(child, "AXSubrole")
+      if role == "AXGroup" and subrole == "AXHostingView" then
+        scan(child, depth + 1)
+      elseif role == "AXSplitter" then
+        local frame = axAttribute(child, "AXFrame")
+        if
+          frame
+          and frame.x
+          and frame.w
+          and frame.h
+          and frame.x >= winFrame.x - 10
+          and frame.x <= (winFrame.x + winFrame.w + 10)
+          and frame.h >= winFrame.h * 0.5
+        then
+          splitters[#splitters + 1] = {
+            element = child,
+            frame = frame,
+            value = tonumber(axAttribute(child, "AXValue")),
+          }
+        end
+      end
+    end
+  end
+
+  scan(axWin, 0)
+  table.sort(splitters, function(a, b)
+    return a.frame.x < b.frame.x
+  end)
+  return splitters
+end
+
+local function driveSearchSplittersToTargets(app, entries)
+  stopSearchZoomTimer()
+  if not entries or #entries == 0 then
+    return
+  end
+
+  local function readVal(el)
+    return tonumber(axAttribute(el, "AXValue"))
+  end
+
+  local function stepAllOnce()
+    local anyPending = false
+    local anyChangedSync = false
+    for _, entry in ipairs(entries) do
+      local cur = readVal(entry.element)
+      if cur ~= nil and math.abs(entry.target - cur) > 2 then
+        anyPending = true
+        local action = entry.target > cur and "AXIncrement" or "AXDecrement"
+        pcall(function()
+          entry.element:performAction(action)
+        end)
+        local after = readVal(entry.element)
+        if after ~= nil and after ~= cur then
+          anyChangedSync = true
+        end
+      end
+    end
+    return anyPending, anyChangedSync
+  end
+
+  -- Fast path: if AXValue updates synchronously (e.g., unit test mocks), complete in-place.
+  for _ = 1, 20 do
+    local anyPending, anyChangedSync = stepAllOnce()
+    if not anyPending then
+      refreshSearchHighlight(app)
+      scheduleSearchSettleBurst()
+      return
+    end
+    if not anyChangedSync then
+      break
+    end
+  end
+
+  -- Live SwiftUI updates AXValue asynchronously on the next runloop tick;
+  -- drive closed-loop at ~60fps until each splitter hits its exact target or stops moving.
+  if not hs.timer or not hs.timer.doAfter then
+    refreshSearchHighlight(app)
+    return
+  end
+
+  local ticks = 0
+  local stagnantTicks = 0
+  local lastSnapshot = nil
+
+  local function snapshotValues()
+    local parts = {}
+    for i, entry in ipairs(entries) do
+      parts[i] = tostring(readVal(entry.element) or "?")
+    end
+    return table.concat(parts, ",")
+  end
+
+  local function tick()
+    searchNavigation.zoomTimer = nil
+    ticks = ticks + 1
+    local curSnap = snapshotValues()
+    if curSnap == lastSnapshot then
+      stagnantTicks = stagnantTicks + 1
+    else
+      stagnantTicks = 0
+      lastSnapshot = curSnap
+    end
+
+    refreshSearchHighlight(app)
+
+    local needsMore = false
+    for _, entry in ipairs(entries) do
+      local cur = readVal(entry.element)
+      if cur ~= nil and math.abs(entry.target - cur) > 2 then
+        needsMore = true
+      end
+    end
+
+    if not needsMore or ticks >= 24 or stagnantTicks >= 3 then
+      refreshSearchHighlight(app)
+      scheduleSearchSettleBurst()
+      return
+    end
+
+    stepAllOnce()
+    searchNavigation.zoomTimer = hs.timer.doAfter(0.016, tick)
+  end
+
+  lastSnapshot = snapshotValues()
+  searchNavigation.zoomTimer = hs.timer.doAfter(0.016, tick)
+end
+
+local function resolveSearchActiveCenterX(app, winFrame)
+  local axRect = resolveSearchPaneFromAX(app, winFrame)
+  if axRect then
+    return axRect.x + axRect.w * 0.5
+  end
+  if hs.axuielement and hs.axuielement.applicationElement then
+    local okApp, axApp = pcall(hs.axuielement.applicationElement, app)
+    if okApp and axApp then
+      local focused = axAttribute(axApp, "AXFocusedUIElement")
+      local frame = focused and axAttribute(focused, "AXFrame")
+      if frame and frame.x then
+        return frame.x + (frame.w or 0) * 0.5
+      end
+    end
+  end
+  local sessionRect = resolveSearchPaneFromSession(winFrame)
+  if sessionRect then
+    return sessionRect.x + sessionRect.w * 0.5
+  end
+  return winFrame.x + winFrame.w * 0.5
+end
+
+local function toggleSearchZoom(app)
+  if not app or app:bundleID() ~= SEARCH_BUNDLE_ID then
+    return false
+  end
+  local win = app:focusedWindow() or app:mainWindow()
+  if not win then
+    return false
+  end
+  local winFrame = win:frame()
+  if not winFrame or winFrame.w < 100 or winFrame.h < 100 then
+    return false
+  end
+
+  local splitters = collectSearchSplittersFromAX(win, winFrame)
+  if #splitters == 0 then
+    searchZoomState = nil
+    return false
+  end
+
+  local activeCenterX = resolveSearchActiveCenterX(app, winFrame)
+  local paneIdx = 1
+  for _, sp in ipairs(splitters) do
+    local spCenterX = sp.frame.x + sp.frame.w * 0.5
+    if spCenterX < activeCenterX then
+      paneIdx = paneIdx + 1
+    end
+  end
+
+  local winKey = searchWindowKey(win)
+  if
+    searchZoomState
+    and searchZoomState.winKey == winKey
+    and #searchZoomState.values == #splitters
+    and searchZoomState.paneIdx == paneIdx
+  then
+    local entries = {}
+    for i, sp in ipairs(splitters) do
+      local savedVal = searchZoomState.values[i]
+      if savedVal ~= nil and sp.value ~= nil then
+        entries[#entries + 1] = { element = sp.element, target = savedVal }
+      end
+    end
+    searchZoomState = nil
+    driveSearchSplittersToTargets(app, entries)
+    return true
+  end
+
+  local alreadyZoomed = true
+  for i, sp in ipairs(splitters) do
+    local zoomedTarget = (i < paneIdx) and SEARCH_SPLITTER_MIN or SEARCH_SPLITTER_MAX
+    if sp.value == nil or math.abs(sp.value - zoomedTarget) > 2 then
+      alreadyZoomed = false
+      break
+    end
+  end
+  if alreadyZoomed then
+    local entries = {}
+    for _, sp in ipairs(splitters) do
+      if sp.value ~= nil then
+        entries[#entries + 1] = { element = sp.element, target = 50 }
+      end
+    end
+    searchZoomState = nil
+    driveSearchSplittersToTargets(app, entries)
+    return true
+  end
+
+  local savedValues
+  if searchZoomState and searchZoomState.winKey == winKey and #searchZoomState.values == #splitters then
+    savedValues = searchZoomState.values
+  else
+    savedValues = {}
+    for i, sp in ipairs(splitters) do
+      savedValues[i] = sp.value or 50
+    end
+  end
+
+  local entries = {}
+  for i, sp in ipairs(splitters) do
+    local targetVal = (i < paneIdx) and SEARCH_SPLITTER_MIN or SEARCH_SPLITTER_MAX
+    if sp.value ~= nil then
+      entries[#entries + 1] = { element = sp.element, target = targetVal }
+    end
+  end
+  searchZoomState = {
+    winKey = winKey,
+    paneIdx = paneIdx,
+    values = savedValues,
+  }
+  driveSearchSplittersToTargets(app, entries)
+  return true
+end
+
 searchNavigation.readSession = readSearchSession
 searchNavigation.refreshHighlight = refreshSearchHighlight
 searchNavigation.normalizeCardRect = normalizeSearchCardRect
+searchNavigation.toggleZoom = toggleSearchZoom
 searchNavigation.resetState = function()
   searchLastCanvasState = nil
   searchObservedCardInset = nil
   searchOptimisticRect = nil
   searchSessionCache = { mtime = nil, data = nil }
+  searchZoomState = nil
 end
 
 local function exitSearchSidebarMode(app)
@@ -2841,7 +3119,9 @@ addKeyBinding(searchPlainBindings, "up", menuAction({ "Tabs", "Previous Tab" }, 
 addKeyBinding(searchPlainBindings, "h", menuAction({ "Tabs", "Split Current Page" }, true))
 addKeyBinding(searchPlainBindings, "v", menuAction({ "Tabs", "Split Current Page" }, true))
 addKeyBinding(searchPlainBindings, "-", menuAction({ "Tabs", "Split Current Page" }, true))
-addKeyBinding(searchPlainBindings, "f", menuAction({ "Tabs", "Separate Split Tabs" }, true))
+addKeyBinding(searchPlainBindings, "f", function(app)
+  toggleSearchZoom(app)
+end)
 addKeyBinding(searchPlainBindings, "x", searchShortcutAction({ "cmd" }, "w"))
 addKeyBinding(searchPlainBindings, "s", shortcutAction({ "cmd" }, ","))
 
@@ -3380,6 +3660,7 @@ then
         scheduleSearchSettleBurst()
         return false
       elseif evType == hs.eventtap.event.types.leftMouseDragged then
+        searchZoomState = nil
         local now = nowSeconds()
         if (now - searchLastDragRefreshAt) >= SEARCH_DRAG_THROTTLE then
           searchLastDragRefreshAt = now
