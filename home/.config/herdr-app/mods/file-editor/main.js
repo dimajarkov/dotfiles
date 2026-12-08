@@ -164,8 +164,8 @@ export default class FileEditor extends View {
     // The pane's own place for the keyboard, for when no text can take it (the preview, no
     // file): the keys in `mod:file-editor` count only while the keyboard is in this pane.
     this.handle = cx.focus_handle();
-    // Keys that need to win inside native text fields: see fieldkeys.js.
-    fieldKeys.bind(MOD, cx);
+    // Keys that need to win inside native text fields and preview mode: see fieldkeys.js.
+    fieldKeys.bind(MOD, cx, "FileEditor");
     this.restore(cx);
     // Background work: not in a check, which would leave the loop and the timer stranded.
     if (checking()) return;
@@ -1324,7 +1324,8 @@ export default class FileEditor extends View {
       : name === "comment" ? edit.comment(text, sel, edit.commentOf(e.name))
       : name === "line-up" ? edit.move(text, sel, -1) : name === "line-down" ? edit.move(text, sel, 1)
       : name === "duplicate" ? edit.duplicate(text, sel)
-      : name === "next-same" ? edit.nextSame(text, sel) : null;
+      : name === "next-same" ? edit.nextSame(text, sel)
+      : name === "tab" ? edit.insertTab(text, sel, indentOf(e)) : null;
     this.apply(e, r);
   }
 
@@ -2140,7 +2141,7 @@ export default class FileEditor extends View {
 
   render(cx) {
     if (this.menu) return this.renderTabMenu();
-    fieldKeys.watch(MOD, cx);
+    fieldKeys.watch(MOD, cx, "FileEditor");
     this.requests(cx);
     this.arrived(cx);
     this.tell(cx);
@@ -2157,7 +2158,7 @@ export default class FileEditor extends View {
       const first = down ? el.h(`${ratio * 100}%`).border_b(1) : el.w(`${ratio * 100}%`).border_r(1);
       return first.flex_none().border_color(t.border);
     };
-    return div().id("file-editor").relative().size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13)
+    return div().id("file-editor").key_context("FileEditor").relative().size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13)
       .track_focus(this.handle)
       .on_size_change((size, cx) => {
         const zoom = settings().zoom || 1;

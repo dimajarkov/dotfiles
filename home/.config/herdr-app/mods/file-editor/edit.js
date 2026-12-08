@@ -413,6 +413,18 @@ export function indent(text, name = "", fallback = { size: 2, hard: false }) {
   return best ? { size: best, hard: false } : fallback;
 }
 
+export function insertTab(text, sel, indent = { size: 2, hard: false }) {
+  const unit = indent?.hard ? "\t" : " ".repeat(indent?.size || 2);
+  if (sel.end > sel.start && text.slice(sel.start, sel.end).includes("\n")) {
+    const range = lines(text, sel);
+    const rows = text.slice(range.start, range.end).split("\n");
+    const insert = rows.map(row => unit + row).join("\n");
+    return { range, insert, select: { start: range.start, end: range.start + insert.length } };
+  }
+  const at = sel.start + unit.length;
+  return { range: sel, insert: unit, select: { start: at, end: at } };
+}
+
 // Where the cursor is, for the status line: { line, column }, both from 1.
 export function position(text, at) {
   let line = 1, from = 0;
