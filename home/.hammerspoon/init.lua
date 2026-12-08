@@ -299,7 +299,7 @@ local ORCA_TAB_BAR_HEIGHT = 36
 local ORCA_STATUS_BAR_HEIGHT = 25
 local ORCA_BORDER_WIDTH = 2
 local ORCA_RESIZE_BORDER_WIDTH = 3
-local ORCA_HIGHLIGHT_COLOR = { red = 0.94, green = 0.27, blue = 0.27, alpha = 0.92 }
+local ORCA_HIGHLIGHT_COLOR = { red = 0.23, green = 0.51, blue = 0.96, alpha = 0.92 }
 local ORCA_RESIZE_HIGHLIGHT_COLOR = { red = 0.98, green = 0.75, blue = 0.14, alpha = 0.96 }
 local ORCA_OPTIMISTIC_TTL = 1.5
 local ORCA_RATIO_OPTIMISTIC_TTL = 2.5
@@ -2050,7 +2050,7 @@ local SEARCH_DATA_DIR = (os.getenv("HOME") or "")
   .. "/Library/Application Support/Search"
 local SEARCH_SESSION_PATH = SEARCH_DATA_DIR .. "/session.json"
 local SEARCH_BORDER_WIDTH = ORCA_BORDER_WIDTH
-local SEARCH_HIGHLIGHT_COLOR = { red = 0.23, green = 0.51, blue = 0.96, alpha = 0.92 }
+local SEARCH_HIGHLIGHT_COLOR = ORCA_HIGHLIGHT_COLOR
 local SEARCH_SIDEBAR_HIGHLIGHT_COLOR = ORCA_RESIZE_HIGHLIGHT_COLOR
 local SEARCH_DEFAULT_SIDEBAR_WIDTH = 300
 local SEARCH_POLL_INTERVAL = 0.10

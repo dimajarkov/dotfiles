@@ -68,9 +68,9 @@ Before moving any directories, capture ground truth so nothing is lost.
    ```
 
 **Phase 0 Exit Criteria:**
-- [ ] OWC Envoy Ultra is mounted, writable APFS, and volume UUID is recorded.
-- [ ] Full inventory of `~/orca/workspaces` and `~/.herdr/worktrees` is captured.
-- [ ] Tailscale reports both `dmitris-macbook-pro` and `yuris-macbook-pro` online and pingable.
+- [x] OWC Envoy Ultra is mounted, writable APFS, and volume UUID is recorded (`17EE0606-3007-4185-B429-A99781BDCBE8`).
+- [x] Full inventory of `~/orca/workspaces` and `~/.herdr/worktrees` is captured.
+- [x] Tailscale reports both `dmitris-macbook-pro` and `yuris-macbook-pro` online and pingable.
 
 ---
 
@@ -98,14 +98,16 @@ Before moving any directories, capture ground truth so nothing is lost.
 **Rollback (if anything fails before step 6):** Quit Orca, `rm ~/orca/workspaces && mv ~/orca/workspaces.pre-owc-backup ~/orca/workspaces`.
 
 **Phase 1 Exit Criteria:**
-- [ ] `~/orca/workspaces` is a symlink pointing to `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Orca/workspaces`.
-- [ ] Existing Orca worktrees open in Orca with clean Git & Source Control status.
-- [ ] A newly created Orca worktree is verified on disk under `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Orca/workspaces/`.
-- [ ] `~/orca/workspaces.pre-owc-backup` is removed after verification.
+- [x] `~/orca/workspaces` is a symlink pointing to `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Orca/workspaces`.
+- [x] Existing Orca worktrees open in Orca with clean Git & Source Control status (`docs/docs`, `svetka-cakes/flatworm` verified via `orca worktree list --json` and `git status -sb`).
+- [x] A newly created Orca worktree is verified on disk under `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Orca/workspaces/` (`docs/owc-migration-smoke` verified on `/dev/disk5s1` and cleanly removed).
+- [x] `~/orca/workspaces.pre-owc-backup` is removed after verification.
 
 ---
 
 ## Phase 2 — Migrate Herdr Worktrees to OWC Envoy Ultra (Human quit + Agent move)
+
+> **Native Herdr.app setting:** `herdr-app` supports `worktrees.directory` in `~/.config/herdr-app/settings.json` (e.g. `{"worktrees":{"directory":"/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees"}}`), which sets the destination for new worktrees created from the Herdr.app UI (default: `~/.herdr/worktrees`). Setting `worktrees.directory` **and** symlinking `~/.herdr/worktrees` ensures both new UI worktrees and existing/CLI checkouts live on the OWC SSD.
 
 1. **(You)** Close active local Herdr terminals/panes targeting `~/.herdr/worktrees` and quit **Herdr.app** (confirm no `hc` / agent process holds files in `~/.herdr/worktrees`).
 2. **(Agent)** Copy `~/.herdr/worktrees` to the OWC SSD:
@@ -113,11 +115,12 @@ Before moving any directories, capture ground truth so nothing is lost.
    mkdir -p "/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr"
    rsync -aH ~/.herdr/worktrees/ "/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees/"
    ```
-3. **(Agent)** Swap in the symlink with a reversible backup:
+3. **(Agent)** Swap in the symlink with a reversible backup and set `worktrees.directory` in `~/.config/herdr-app/settings.json`:
    ```sh
    mv ~/.herdr/worktrees ~/.herdr/worktrees.pre-owc-backup
    ln -s "/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees" ~/.herdr/worktrees
    ```
+   Update `~/.config/herdr-app/settings.json` to include `"worktrees": { "directory": "/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees" }` (preserving all existing keys).
 4. **(Agent)** Verify existing Herdr worktrees resolve cleanly:
    ```sh
    readlink ~/.herdr/worktrees
@@ -129,10 +132,10 @@ Before moving any directories, capture ground truth so nothing is lost.
 **Rollback (if anything fails before step 6):** Quit Herdr, `rm ~/.herdr/worktrees && mv ~/.herdr/worktrees.pre-owc-backup ~/.herdr/worktrees`.
 
 **Phase 2 Exit Criteria:**
-- [ ] `~/.herdr/worktrees` is a symlink pointing to `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees`.
-- [ ] Existing Herdr worktrees (`arena-crm/inetha-bb`, `dotfiles/pr-9-subagent-test-state`) resolve cleanly.
-- [ ] A newly created Herdr worktree is verified on disk under `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees/`.
-- [ ] `~/.herdr/worktrees.pre-owc-backup` is removed after verification.
+- [x] `~/.herdr/worktrees` is a symlink pointing to `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees` (and `~/.config/herdr-app/settings.json` sets `worktrees.directory`).
+- [x] Existing Herdr worktrees (`arena-crm/inetha-bb`, `dotfiles/pr-9-subagent-test-state`) resolve cleanly.
+- [x] A newly created Herdr worktree is verified on disk under `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees/` (`docs/owc-herdr-smoke` verified on `/dev/disk5s1` and cleanly removed).
+- [x] `~/.herdr/worktrees.pre-owc-backup` is removed after verification.
 
 ---
 
@@ -157,9 +160,9 @@ Before moving any directories, capture ground truth so nothing is lost.
 5. *(Optional bidirectional compute)* Repeat steps 2–3 in reverse if you also want to dispatch extra parallel agents onto `yuris-macbook-pro`'s CPU/RAM from Dmitri's Mac.
 
 **Phase 3 Exit Criteria:**
-- [ ] `Dmitri Mac (OWC)` shows **Connected** in Orca on `yuris-macbook-pro`.
-- [ ] Opening an existing worktree and creating a new worktree from `yuris-macbook-pro` writes to `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Orca/workspaces/` on `dmitris-macbook-pro`.
-- [ ] Power/sleep settings on `dmitris-macbook-pro` keep Orca + OWC SSD reachable while plugged in.
+- [x] `Dmitri Mac (OWC)` shows **Connected** in Orca on `yuris-macbook-pro` (`ci-runner`, `ws://100.79.210.23:6768`; verified via `orca pair devices --environment local` and `orca environment list` on `yuri-herdr`).
+- [x] Opening an existing worktree and creating a new worktree from `yuris-macbook-pro` writes to `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Orca/workspaces/` on `dmitris-macbook-pro` (remote worktree list and `docs/owc-remote-smoke` create/verify/remove on `/dev/disk5s1` verified via `hc exec --on yuri-herdr`).
+- [x] Power/sleep settings on `dmitris-macbook-pro` keep Orca + OWC SSD reachable while plugged in (`AC Power: sleep 0, womp 1, tcpkeepalive 1`).
 
 ---
 
@@ -181,8 +184,8 @@ You already have `yuri-herdr` configured from Dmitri's Mac → Yuri's Mac (`docs
 4. **(You)** Add `dmitri-herdr` as a saved remote machine in Herdr on `yuris-macbook-pro` and open a pane inside an OWC-backed worktree.
 
 **Phase 4 Exit Criteria:**
-- [ ] `ssh dmitri-herdr` succeeds over Tailscale from `yuris-macbook-pro`.
-- [ ] Herdr on `yuris-macbook-pro` can attach to `dmitris-macbook-pro` and open/create worktrees on `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees/`.
+- [x] `ssh dmitri-herdr` succeeds over Tailscale from `yuris-macbook-pro` (`ci-runner` dedicated `~/.ssh/id_ed25519_dmitri_herdr` -> `100.79.210.23`, verified returning `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees` and `hc 0.1.23`).
+- [x] Herdr on `yuris-macbook-pro` can attach to `dmitris-macbook-pro` and open/create worktrees on `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees/` (registered in `hc` as `dmitri-herdr` and in `herdr --session arena-worker` as `Dmitri` -> `arena`; remote `owc-yuri-herdr-smoke` create/verify/remove on `/dev/disk5s1` verified).
 
 ---
 
@@ -201,8 +204,8 @@ You already have `yuri-herdr` configured from Dmitri's Mac → Yuri's Mac (`docs
    - **(You)** Approve removal of merged/clean Treehouse worktrees (`git worktree remove` / `git worktree prune`), keeping any active ones until merged. Leave `docs/treehouse-owned-installation.md` and recovery archives untouched until you explicitly decide to remove the Nix package.
 
 **Phase 5 Exit Criteria:**
-- [ ] Orca Workspace Cleanup rules are reviewed and configured.
-- [ ] Legacy Treehouse worktrees are audited; stale ones are pruned or explicitly marked for retention.
+- [x] Orca Workspace Cleanup rules are reviewed and configured (`~/.local/bin/orca` registered on PATH; `orca workspace cleanup preview` verified; user confirmed Workspace Cleanup review).
+- [x] Legacy Treehouse worktrees are audited; stale ones are pruned or explicitly marked for retention (9 merged+clean+0-unpushed worktrees pruned cleanly; `firstmate-8bf1b0/6` retained for dependent `busyblue` worktrees, recovery archives and remaining 64 dirty/unpushed/unmerged/fixture checkouts retained).
 
 ---
 
@@ -218,8 +221,8 @@ Follow the concise, operational style of [docs/container-runtime-storage.md](../
 2. **(Agent)** Add a brief cross-reference from `README.md` (or `docs/herdr-worker.md`) pointing to `docs/worktree-external-storage.md`.
 
 **Phase 6 Exit Criteria:**
-- [ ] `docs/worktree-external-storage.md` exists in `dotfiles` and accurately reflects the verified on-disk paths and Tailscale topology.
-- [ ] Cross-reference is added and no secrets, pairing URLs, or credentials are committed.
+- [x] `docs/worktree-external-storage.md` exists in `dotfiles` and accurately reflects the verified on-disk paths and Tailscale topology.
+- [x] Cross-reference is added and no secrets, pairing URLs, or credentials are committed.
 
 ---
 
@@ -227,9 +230,9 @@ Follow the concise, operational style of [docs/container-runtime-storage.md](../
 
 The migration is **complete** when all of the following are true:
 
-- [ ] **Orca on OWC SSD:** `~/orca/workspaces` → `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Orca/workspaces`; existing and newly created Orca worktrees reside on the OWC SSD.
-- [ ] **Herdr on OWC SSD:** `~/.herdr/worktrees` → `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees`; existing and newly created Herdr worktrees reside on the OWC SSD.
-- [ ] **Cross-machine Orca:** `yuris-macbook-pro` connects to `dmitris-macbook-pro` via Remote Orca Server over Tailscale and can open/create/review OWC-backed worktrees seamlessly.
-- [ ] **Cross-machine Herdr:** `yuris-macbook-pro` connects to `dmitris-macbook-pro` via `dmitri-herdr` over Tailscale and can open/create OWC-backed worktrees seamlessly.
-- [ ] **Always-available host:** `dmitris-macbook-pro` power/Tailscale settings keep the server reachable whenever plugged in.
-- [ ] **Documented in dotfiles:** `docs/worktree-external-storage.md` is written, verified against live state, and contains zero secrets.
+- [x] **Orca on OWC SSD:** `~/orca/workspaces` → `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Orca/workspaces`; existing and newly created Orca worktrees reside on the OWC SSD.
+- [x] **Herdr on OWC SSD:** `~/.herdr/worktrees` → `/Volumes/OWC Envoy Ultra/20_PROJECTS/Development/Herdr/worktrees`; existing and newly created Herdr worktrees reside on the OWC SSD.
+- [x] **Cross-machine Orca:** `yuris-macbook-pro` connects to `dmitris-macbook-pro` via Remote Orca Server over Tailscale and can open/create/review OWC-backed worktrees seamlessly.
+- [x] **Cross-machine Herdr:** `yuris-macbook-pro` connects to `dmitris-macbook-pro` via `dmitri-herdr` over Tailscale and can open/create OWC-backed worktrees seamlessly.
+- [x] **Always-available host:** `dmitris-macbook-pro` power/Tailscale settings keep the server reachable whenever plugged in.
+- [x] **Documented in dotfiles:** `docs/worktree-external-storage.md` is written, verified against live state, and contains zero secrets.

@@ -83,6 +83,7 @@ No separate build-and-copy step.
 For the `ci-runner` account reached through Herdr's saved Yuri machine, use the
 [worker account profile](docs/herdr-worker.md) instead of the desktop system rebuild.
 It reuses the development configuration without changing Yuri's desktop or Homebrew packages.
+Orca and Herdr worktrees on `dmitris-macbook-pro` live on the external OWC Envoy Ultra SSD; see [external worktree storage](docs/worktree-external-storage.md) for the symlink contract, drive-safety rules, and Tailscale topology.
 
 ### Local video playback
 

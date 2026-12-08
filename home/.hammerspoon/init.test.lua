@@ -495,6 +495,12 @@ if mode == "orca" then
   assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
   assert(keyTapCallback(keyEvent(hs.keycodes.map[";"])) == true)
   assert(canvasVisible == true, "Highlight canvas must be visible after navigating right")
+  assert(
+    canvasElements
+      and canvasElements[1].strokeColor.blue > 0.9
+      and canvasElements[1].strokeColor.red < 0.3,
+    "Orca pane highlight must be blue"
+  )
   assert(canvasFrames[#canvasFrames].x > 600, "Highlight must move to right pane")
   assert(_G.orcaNavigation.clickTimer, "Cross-group focus must schedule a click")
   _G.orcaNavigation.clickTimer:fire()
@@ -577,6 +583,10 @@ if mode == "orca" then
   assert(keyTapCallback(keyEvent(hs.keycodes.map["return"])) == true)
   assert(_G.orcaNavigation.isResizeMode() == false, "Return must exit Resize Mode")
   assert(canvasElements and canvasElements[1].strokeWidth == 2, "Exiting Resize Mode must restore normal blue border")
+  assert(
+    canvasElements[1].strokeColor.blue > 0.9 and canvasElements[1].strokeColor.red < 0.3,
+    "Exiting Resize Mode must restore blue border color"
+  )
 
   -- 2-pane internal terminal split uses native Cmd+] without mouse click.
   mockOrcaState = {
