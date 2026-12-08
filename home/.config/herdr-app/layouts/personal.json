@@ -231,6 +231,19 @@
               "window_drag": true
             },
             {
+              "id": "agent-usage-side",
+              "type": "block",
+              "content": {
+                "mod": "agent-usage",
+                "props": {
+                  "role": "side"
+                }
+              },
+              "size": {
+                "px": 82
+              }
+            },
+            {
               "id": "sidebar-lists",
               "type": "column",
               "children": [
@@ -238,10 +251,7 @@
                   "id": "spaces",
                   "type": "block",
                   "content": {
-                    "mod": "sheet-side",
-                    "props": {
-                      "part": "spaces"
-                    }
+                    "mod": "spaces-sidebar"
                   },
                   "size": {
                     "weight": 1
@@ -296,15 +306,51 @@
           "type": "column",
           "children": [
             {
-              "id": "tabs",
-              "type": "block",
-              "content": {
-                "mod": "sheet-tabs"
-              },
+              "id": "tabs-row",
+              "type": "row",
+              "children": [
+                {
+                  "id": "tabs",
+                  "type": "block",
+                  "content": {
+                    "mod": "sheet-tabs"
+                  },
+                  "size": {
+                    "weight": 1
+                  },
+                  "window_drag": true
+                },
+                {
+                  "id": "skillsgate-toggle",
+                  "type": "block",
+                  "content": {
+                    "mod": "skillsgate",
+                    "props": {
+                      "role": "toggle"
+                    }
+                  },
+                  "size": {
+                    "px": 118
+                  }
+                },
+                {
+                  "id": "skillshare-toggle",
+                  "type": "block",
+                  "content": {
+                    "mod": "skillshare",
+                    "props": {
+                      "role": "toggle"
+                    }
+                  },
+                  "size": {
+                    "px": 118
+                  }
+                }
+              ],
               "size": {
                 "px": 46
               },
-              "window_drag": true
+              "resizable": false
             },
             {
               "id": "work-body",
@@ -365,10 +411,7 @@
                               "id": "files",
                               "type": "block",
                               "content": {
-                                "mod": "files",
-                                "props": {
-                                  "bare": true
-                                }
+                                "mod": "file-icons"
                               }
                             },
                             {
@@ -386,7 +429,7 @@
                         }
                       ],
                       "size": {
-                        "px": 368
+                        "px": 300
                       },
                       "min": 280,
                       "max": 900,
@@ -395,6 +438,54 @@
                         1,
                         0
                       ]
+                    },
+                    {
+                      "id": "web",
+                      "type": "block",
+                      "content": {
+                        "mod": "cockpit-browser"
+                      },
+                      "size": {
+                        "px": 640
+                      },
+                      "min": 320,
+                      "hidden": true
+                    },
+                    {
+                      "id": "skillsgate-panel",
+                      "type": "column",
+                      "children": [
+                        {
+                          "id": "skillsgate",
+                          "type": "block",
+                          "content": {
+                            "mod": "skillsgate"
+                          }
+                        }
+                      ],
+                      "size": {
+                        "px": 400
+                      },
+                      "min": 380,
+                      "max": 720
+                    },
+                    {
+                      "id": "skillshare-panel",
+                      "type": "column",
+                      "children": [
+                        {
+                          "id": "skillshare",
+                          "type": "block",
+                          "content": {
+                            "mod": "skillshare"
+                          }
+                        }
+                      ],
+                      "size": {
+                        "px": 400
+                      },
+                      "min": 380,
+                      "max": 720
                     }
                   ],
                   "background": "background",
@@ -461,5 +552,9 @@
   "divider": {
     "width": 1,
     "color": "border"
-  }
+  },
+  "link_handlers": [
+    "cockpit-browser",
+    "editor-links"
+  ]
 }
