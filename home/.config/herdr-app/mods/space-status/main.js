@@ -2,6 +2,8 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import {
   spaces,
+  panes,
+  focused,
   agents,
   theme,
   run,
@@ -164,6 +166,19 @@ function spaceAvatar(name) {
   return first ? first.toUpperCase() : "?";
 }
 
+function focusedPath(space) {
+  const focus = focused();
+  const focusedPane =
+    (focus?.pane ? panes().find((p) => p.pane === focus.pane) : null) ??
+    panes().find((p) => p.focused);
+  if (focusedPane?.mod === "file-editor") {
+    const shown = (shared("file-editor.shown") ?? {})[focusedPane.tab];
+    if (shown?.path) return { path: shown.path, isFile: true };
+  }
+  const dir = focus?.cwd || focusedPane?.cwd || space?.folder || null;
+  return dir ? { path: dir, isFile: false } : null;
+}
+
 export default class SpaceStatus extends View {
   hint() {
     const b = keys().find((k) => k.section === "global" && k.action === "app.palette");
@@ -184,6 +199,7 @@ export default class SpaceStatus extends View {
     const allAgents = agents();
     const spaceAgents = space ? allAgents.filter((a) => a.space === space.id) : [];
     const blocked = allAgents.filter((a) => a.status === "blocked").length;
+    const target = focusedPath(space);
 
     const mark = letters
       ? h_flex()
@@ -255,7 +271,21 @@ export default class SpaceStatus extends View {
             .child(space.branch),
         ),
       )
-      .child(div().flex_1())
+      .when(Boolean(target), (el) =>
+        el.child(
+          h_flex()
+            .id("space-status-path")
+            .gap(5)
+            .flex_1()
+            .min_w(0)
+            .items_center()
+            .text_color(t.dim)
+            .tooltip(target.path)
+            .when(target.isFile, (row) => row.child(svg("mods/files/file.svg").size(12).flex_none()))
+            .child(div().flex_1().min_w(0).truncate().child(target.path)),
+        ),
+      )
+      .when(!target, (el) => el.child(div().flex_1()))
       .when(spaceAgents.length > 0 || blocked > 0, (el) =>
         el.child(
           h_flex()
