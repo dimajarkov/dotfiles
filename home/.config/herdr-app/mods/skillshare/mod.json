@@ -1,1 +1,21 @@
-{ "place": "none", "title": "skillshare", "focusable": true }
+{
+  "place": "none",
+  "title": "skillshare",
+  "focusable": true,
+  "overlay": {
+    "kind": "dialog",
+    "width": 760,
+    "height": 0.85
+  },
+  "palette": [
+    {
+      "title": "skillshare",
+      "command": "mod.open",
+      "args": {
+        "name": "skillshare"
+      },
+      "group": "Skills",
+      "words": "skillshare skills sync library machines"
+    }
+  ]
+}

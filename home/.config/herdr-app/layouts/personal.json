@@ -319,32 +319,6 @@
                     "weight": 1
                   },
                   "window_drag": true
-                },
-                {
-                  "id": "skillsgate-toggle",
-                  "type": "block",
-                  "content": {
-                    "mod": "skillsgate",
-                    "props": {
-                      "role": "toggle"
-                    }
-                  },
-                  "size": {
-                    "px": 118
-                  }
-                },
-                {
-                  "id": "skillshare-toggle",
-                  "type": "block",
-                  "content": {
-                    "mod": "skillshare",
-                    "props": {
-                      "role": "toggle"
-                    }
-                  },
-                  "size": {
-                    "px": 118
-                  }
                 }
               ],
               "size": {
@@ -450,42 +424,6 @@
                       },
                       "min": 320,
                       "hidden": true
-                    },
-                    {
-                      "id": "skillsgate-panel",
-                      "type": "column",
-                      "children": [
-                        {
-                          "id": "skillsgate",
-                          "type": "block",
-                          "content": {
-                            "mod": "skillsgate"
-                          }
-                        }
-                      ],
-                      "size": {
-                        "px": 400
-                      },
-                      "min": 380,
-                      "max": 720
-                    },
-                    {
-                      "id": "skillshare-panel",
-                      "type": "column",
-                      "children": [
-                        {
-                          "id": "skillshare",
-                          "type": "block",
-                          "content": {
-                            "mod": "skillshare"
-                          }
-                        }
-                      ],
-                      "size": {
-                        "px": 400
-                      },
-                      "min": 380,
-                      "max": 720
                     }
                   ],
                   "background": "background",

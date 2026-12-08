@@ -1,1 +1,20 @@
-{ "place": "none", "title": "SkillsGate" }
+{
+  "place": "none",
+  "title": "SkillsGate",
+  "overlay": {
+    "kind": "dialog",
+    "width": 760,
+    "height": 0.85
+  },
+  "palette": [
+    {
+      "title": "SkillsGate",
+      "command": "mod.open",
+      "args": {
+        "name": "skillsgate"
+      },
+      "group": "Skills",
+      "words": "skillsgate skills agents catalog install"
+    }
+  ]
+}

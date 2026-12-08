@@ -4,7 +4,7 @@
 
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { machines, run, theme } from "herdr";
+import { closeOverlay, machines, props, run, theme } from "herdr";
 import { PANEL, channel, errorText, machine, panelHidden, takenRequests, viewedMachine } from "./host.js";
 import { MARK, SIZE, icon, iconButton, statusLine, tabButton, textSizes } from "./ui.js";
 import { machineKey, machineLabel } from "./model.js";
@@ -295,7 +295,11 @@ export default class Panel {
           .child(div().min_w(0).truncate().child(machineLabel(on)))
           .child(svg(icon("chevron-right")).size(SIZE.tinyIcon).flex_none()),
       )
-      .child(iconButton("sg-close", "close", () => run("layout.hide", { id: PANEL }), t));
+      .child(iconButton("sg-close", "close", () => {
+        const overlay = props()?.overlay;
+        if (overlay) closeOverlay(overlay);
+        else run("layout.hide", { id: PANEL });
+      }, t));
   }
 
   tabBar(t, ts) {

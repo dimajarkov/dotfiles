@@ -451,6 +451,7 @@ export default class Skillshare extends View {
     this.receiver();
 
     const node = find(layout(), PANEL);
+    const overlay = blockProps()?.overlay;
     const shownNow = !node?.hidden;
     if (shownNow && this.wasHidden && ctx) later(cx, (cx) => this.refresh(cx, false));
     this.wasHidden = !shownNow;
@@ -469,8 +470,8 @@ export default class Skillshare extends View {
         .child(div().flex_1())
         .when(Boolean(newPanel), (el) => el.child(secondary("panel-update", "Update panel", t, () => openDialog({ width: 440, height: 250, props: { role: "panelupdate", from: VERSION, to: newPanel } }), { h: 24, px: 8, size: S().label })))
         .when(Boolean(this.version), (el) => el.child(div().flex_none().text_size(S().secondary).text_color(t.muted).child(`v${String(this.version).replace(/^v/, "")}`)))
-        .when(Boolean(node), (el) => el.child(h_flex().id("close").size(24).flex_none().justify_center().items_center().rounded(6).cursor_pointer().hover((s) => s.bg(t.hover))
-          .on_mouse_down("left", stop).on_click(() => run("layout.hide", { id: PANEL })).child(icon("close", 14, t.muted)))))
+        .when(Boolean(node || overlay), (el) => el.child(h_flex().id("close").size(24).flex_none().justify_center().items_center().rounded(6).cursor_pointer().hover((s) => s.bg(t.hover))
+          .on_mouse_down("left", stop).on_click(() => overlay ? closeOverlay(overlay) : run("layout.hide", { id: PANEL })).child(icon("close", 14, t.muted)))))
       .child(h_flex().flex_none().px(14).items_center().border_b(1).border_color(t.border)
         .children([["overview", "Overview"], ["library", "Library"], ["machines", "Machines"]].map(([k, label]) =>
           tab(t, `view-${k}`, label, this.view === k, (_e, cx) => { this.view = k; if (k === "machines") this.machinesAt = 0; cx.notify(); }, { gap: 12 })))
