@@ -104,6 +104,7 @@ local app = {
 }
 
 local mockAxAppElement = nil
+local mockAxWinElement = nil
 local hs = {
   configdir = "/test/hammerspoon",
   autoLaunch = function() end,
@@ -123,6 +124,9 @@ local hs = {
   axuielement = {
     applicationElement = function()
       return mockAxAppElement
+    end,
+    windowElement = function()
+      return mockAxWinElement
     end,
     systemElementAtPosition = function()
       hoveredQueries = hoveredQueries + 1
@@ -1055,7 +1059,119 @@ if mode == "search" then
   assert(keyTapCallback(keyEvent(hs.keycodes.map.a)) == false)
   assert(_G.searchNavigation.isSidebarMode() == false)
 
-  -- 5. Switching away from Search hides the highlight.
+  -- 5. Card layout top-inset normalization: Search's SwiftUI AXGroup has topInset=0 while
+  -- bottom/left/right are inset by 8px; the highlight must hug the card (y=8, h=784) with 10px radius.
+  _G.searchNavigation.resetState()
+  local cardRightPane = element({
+    AXRole = "AXGroup",
+    AXSubrole = "",
+    AXFrame = { x = 604, y = 0, w = 588, h = 792 },
+  }, hostingView)
+  local cardWebArea = element({
+    AXRole = "AXWebArea",
+    AXSubrole = "",
+    AXFrame = { x = 604, y = 0, w = 588, h = 1200 },
+  }, cardRightPane)
+  mockAxAppElement = element({ AXFocusedUIElement = cardWebArea })
+  canvasFrames = {}
+  assert(_G.searchNavigation.refreshHighlight() == true)
+  assert(
+    canvasFrames[#canvasFrames].x == 604
+      and canvasFrames[#canvasFrames].y == 8
+      and canvasFrames[#canvasFrames].w == 588
+      and canvasFrames[#canvasFrames].h == 784,
+    "Expected card-hugging rect (604, 8, 588x784), got "
+      .. canvasFrames[#canvasFrames].x .. "," .. canvasFrames[#canvasFrames].y
+      .. " " .. canvasFrames[#canvasFrames].w .. "x" .. canvasFrames[#canvasFrames].h
+  )
+  assert(canvasElements and canvasElements[1].roundedRectRadii.xRadius == 10,
+    "Card layout must use 10px rounded corners")
+
+  -- 6. No-op diffing: refreshing again with identical geometry skips redundant canvas redraws.
+  canvasFrames = {}
+  assert(_G.searchNavigation.refreshHighlight() == true)
+  assert(#canvasFrames == 0, "Unchanged highlight geometry must not trigger redundant canvas redraws")
+
+  -- 7. Fallback preserves observed 8px card inset when AX is unavailable.
+  mockAxAppElement = nil
+  mockAxWinElement = nil
+  _G.searchNavigation.readSession = function()
+    return { active = 0, splits = {} }
+  end
+  canvasFrames = {}
+  assert(_G.searchNavigation.refreshHighlight() == true)
+  assert(
+    canvasFrames[#canvasFrames].x == 8
+      and canvasFrames[#canvasFrames].y == 8
+      and canvasFrames[#canvasFrames].w == 1184
+      and canvasFrames[#canvasFrames].h == 784,
+    "Fallback after observing card layout must preserve 8px card inset"
+  )
+
+  -- 8. Direct AXWindow pane discovery ignores offscreen hidden sidebar and snaps on leftMouseDown
+  -- without flickering back to the previously focused pane before AX focus settles.
+  local cardLeftPane = element({
+    AXRole = "AXGroup",
+    AXSubrole = "",
+    AXFrame = { x = 8, y = 0, w = 588, h = 792 },
+  }, hostingView)
+  local offscreenSidebar = element({
+    AXRole = "AXGroup",
+    AXSubrole = "",
+    AXFrame = { x = -290, y = 0, w = 280, h = 800 },
+  }, hostingView)
+  local innerHosting = element({
+    AXRole = "AXGroup",
+    AXSubrole = "AXHostingView",
+    AXChildren = { offscreenSidebar, cardLeftPane, cardRightPane },
+  })
+  mockAxWinElement = element({
+    AXRole = "AXWindow",
+    AXChildren = { innerHosting },
+  })
+  -- Currently focused on right pane; click inside left pane on leftMouseDown.
+  mockAxAppElement = element({ AXFocusedUIElement = cardWebArea })
+  assert(_G.searchNavigation.refreshHighlight() == true)
+  canvasFrames = {}
+  local function mouseEv(evType, pt)
+    return {
+      getType = function() return evType end,
+      location = function() return pt end,
+      getProperty = function() return 0 end,
+    }
+  end
+  mouseTapCallback(mouseEv("leftMouseDown", { x = 200, y = 400 }))
+  assert(
+    #canvasFrames >= 1
+      and canvasFrames[#canvasFrames].x == 8
+      and canvasFrames[#canvasFrames].y == 8
+      and canvasFrames[#canvasFrames].w == 588
+      and canvasFrames[#canvasFrames].h == 784,
+    "leftMouseDown inside left card must immediately snap highlight to left card"
+  )
+  -- Intermediate refresh while AX still reports right pane must hold the optimistic left card.
+  canvasFrames = {}
+  assert(_G.searchNavigation.refreshHighlight() == true)
+  assert(#canvasFrames == 0, "Intermediate refresh before AX focus catches up must not flicker back")
+  -- Once mouseUp + AX focus moves to left pane, highlight stays locked on left card.
+  local leftWebArea = element({ AXRole = "AXWebArea", AXFrame = { x = 8, y = 0, w = 588, h = 800 } }, cardLeftPane)
+  mockAxAppElement = element({ AXFocusedUIElement = leftWebArea })
+  mouseTapCallback(mouseEv("leftMouseUp", { x = 200, y = 400 }))
+  assert(_G.searchNavigation.refreshHighlight() == true)
+  mockAxWinElement = nil
+
+  -- 9. Overflowing AX rect is clamped strictly within the Search window bounds.
+  local clamped = _G.searchNavigation.normalizeCardRect(
+    { x = -20, y = -15, w = 1240, h = 830 },
+    { x = 0, y = 0, w = 1200, h = 800 },
+    false
+  )
+  assert(
+    clamped and clamped.x == 0 and clamped.y == 0 and clamped.w == 1200 and clamped.h == 800,
+    "Overflowing AX frame must be clamped to window bounds"
+  )
+
+  -- 10. Switching away from Search hides the highlight.
   frontmostBundleID = "com.apple.Terminal"
   assert(_G.searchNavigation.refreshHighlight() == false)
   assert(canvasVisible == false)

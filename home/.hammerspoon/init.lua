@@ -2046,16 +2046,37 @@ end)
 local searchNavigation = _G.searchNavigation or {}
 _G.searchNavigation = searchNavigation
 
-local SEARCH_SESSION_PATH = (os.getenv("HOME") or "")
-  .. "/Library/Application Support/Search/session.json"
+local SEARCH_DATA_DIR = (os.getenv("HOME") or "")
+  .. "/Library/Application Support/Search"
+local SEARCH_SESSION_PATH = SEARCH_DATA_DIR .. "/session.json"
 local SEARCH_BORDER_WIDTH = ORCA_BORDER_WIDTH
 local SEARCH_HIGHLIGHT_COLOR = ORCA_HIGHLIGHT_COLOR
 local SEARCH_SIDEBAR_HIGHLIGHT_COLOR = ORCA_RESIZE_HIGHLIGHT_COLOR
 local SEARCH_DEFAULT_SIDEBAR_WIDTH = 300
-local SEARCH_POLL_INTERVAL = 0.25
+local SEARCH_POLL_INTERVAL = 0.10
+local SEARCH_DRAG_THROTTLE = 0.016
+local SEARCH_SETTLE_DELAYS = { 0.01, 0.04, 0.10, 0.22 }
+local SEARCH_CARD_CORNER_RADIUS = 10
+local SEARCH_SPLIT_GAP = 8
+local SEARCH_OPTIMISTIC_TTL = 0.25
 
 local searchSidebarMode = false
 local searchSidebarPid = nil
+local searchLastCanvasState = nil
+local searchObservedCardInset = nil
+local searchSessionCache = { mtime = nil, data = nil }
+local searchOptimisticRect = nil
+local searchLastDragRefreshAt = 0
+
+local function stopSearchAxObserver()
+  if searchNavigation.axObserver then
+    pcall(function()
+      searchNavigation.axObserver:stop()
+    end)
+    searchNavigation.axObserver = nil
+    searchNavigation.axObserverPid = nil
+  end
+end
 
 local function cleanupSearchResources()
   if searchNavigation.settleTimers then
@@ -2067,6 +2088,13 @@ local function cleanupSearchResources()
   if searchNavigation.pollTimer then
     searchNavigation.pollTimer:stop()
     searchNavigation.pollTimer = nil
+  end
+  stopSearchAxObserver()
+  if searchNavigation.sessionWatcher then
+    pcall(function()
+      searchNavigation.sessionWatcher:stop()
+    end)
+    searchNavigation.sessionWatcher = nil
   end
   if searchNavigation.appWatcher then
     searchNavigation.appWatcher:stop()
@@ -2086,16 +2114,22 @@ local function cleanupSearchResources()
     end)
     searchNavigation.canvas = nil
   end
+  searchLastCanvasState = nil
+  searchOptimisticRect = nil
 end
 
 cleanupSearchResources()
 
 local function hideSearchHighlight()
+  if searchLastCanvasState and not searchLastCanvasState.visible then
+    return
+  end
   if searchNavigation.canvas then
     pcall(function()
       searchNavigation.canvas:hide()
     end)
   end
+  searchLastCanvasState = { visible = false }
 end
 
 local function showSearchHighlight(rect)
@@ -2110,7 +2144,35 @@ local function showSearchHighlight(rect)
     h = math.max(4, math.floor(rect.h + 0.5)),
   }
 
+  local borderWidth = searchSidebarMode and ORCA_RESIZE_BORDER_WIDTH or SEARCH_BORDER_WIDTH
+  local strokeColor = searchSidebarMode and SEARCH_SIDEBAR_HIGHLIGHT_COLOR or SEARCH_HIGHLIGHT_COLOR
+  local radius = (searchObservedCardInset and searchObservedCardInset > 0) and SEARCH_CARD_CORNER_RADIUS or 6
+  local prev = searchLastCanvasState
   local canvas = searchNavigation.canvas
+
+  if
+    canvas
+    and prev
+    and prev.visible
+    and prev.x == frame.x
+    and prev.y == frame.y
+    and prev.w == frame.w
+    and prev.h == frame.h
+    and prev.borderWidth == borderWidth
+    and prev.sidebarMode == searchSidebarMode
+    and prev.radius == radius
+  then
+    return
+  end
+
+  local needsElementRebuild = not canvas
+    or not prev
+    or prev.w ~= frame.w
+    or prev.h ~= frame.h
+    or prev.borderWidth ~= borderWidth
+    or prev.sidebarMode ~= searchSidebarMode
+    or prev.radius ~= radius
+
   if not canvas then
     canvas = hs.canvas.new(frame)
     if canvas.level and hs.canvas.windowLevels and hs.canvas.windowLevels.floating then
@@ -2127,30 +2189,44 @@ local function showSearchHighlight(rect)
     canvas:frame(frame)
   end
 
-  local borderWidth = searchSidebarMode and ORCA_RESIZE_BORDER_WIDTH or SEARCH_BORDER_WIDTH
-  local strokeColor = searchSidebarMode and SEARCH_SIDEBAR_HIGHLIGHT_COLOR or SEARCH_HIGHLIGHT_COLOR
-  local inset = borderWidth * 0.5
-  canvas:replaceElements({
-    {
-      type = "rectangle",
-      action = "stroke",
-      strokeColor = strokeColor,
-      strokeWidth = borderWidth,
-      roundedRectRadii = { xRadius = 6, yRadius = 6 },
-      frame = {
-        x = inset,
-        y = inset,
-        w = math.max(1, frame.w - borderWidth),
-        h = math.max(1, frame.h - borderWidth),
+  if needsElementRebuild then
+    local inset = borderWidth * 0.5
+    canvas:replaceElements({
+      {
+        type = "rectangle",
+        action = "stroke",
+        strokeColor = strokeColor,
+        strokeWidth = borderWidth,
+        roundedRectRadii = { xRadius = radius, yRadius = radius },
+        frame = {
+          x = inset,
+          y = inset,
+          w = math.max(1, frame.w - borderWidth),
+          h = math.max(1, frame.h - borderWidth),
+        },
       },
-    },
-  })
+    })
+  end
   canvas:show()
+  searchLastCanvasState = {
+    x = frame.x,
+    y = frame.y,
+    w = frame.w,
+    h = frame.h,
+    borderWidth = borderWidth,
+    sidebarMode = searchSidebarMode,
+    radius = radius,
+    visible = true,
+  }
 end
 
 local function readSearchSession()
   if not hs.json or not hs.json.decode then
     return nil
+  end
+  local mtime = hs.fs and hs.fs.attributes and hs.fs.attributes(SEARCH_SESSION_PATH, "modification") or nil
+  if mtime and searchSessionCache.mtime == mtime and searchSessionCache.data ~= nil then
+    return searchSessionCache.data
   end
   local file = io.open(SEARCH_SESSION_PATH, "r")
   if not file then
@@ -2163,9 +2239,141 @@ local function readSearchSession()
   end
   local ok, decoded = pcall(hs.json.decode, contents)
   if ok and type(decoded) == "table" then
+    searchSessionCache = { mtime = mtime, data = decoded }
     return decoded
   end
   return nil
+end
+
+local function searchRectOverlapsWindow(frame, winFrame)
+  if not frame or not winFrame then
+    return false
+  end
+  local overlapW = math.min(winFrame.x + winFrame.w, frame.x + frame.w) - math.max(winFrame.x, frame.x)
+  local overlapH = math.min(winFrame.y + winFrame.h, frame.y + frame.h) - math.max(winFrame.y, frame.y)
+  return overlapW >= 80 and overlapH >= 80
+end
+
+local function normalizeSearchCardRect(rect, winFrame, recordInset)
+  if not rect or not winFrame then
+    return nil
+  end
+  local winRight = winFrame.x + winFrame.w
+  local winBottom = winFrame.y + winFrame.h
+
+  -- Clamp to the Search window so an overflowing AX frame can never escape the window.
+  local left = math.max(winFrame.x, rect.x)
+  local top = math.max(winFrame.y, rect.y)
+  local right = math.min(winRight, rect.x + rect.w)
+  local bottom = math.min(winBottom, rect.y + rect.h)
+  if (right - left) < 40 or (bottom - top) < 40 then
+    return nil
+  end
+
+  local topInset = top - winFrame.y
+  local bottomInset = winBottom - bottom
+  local leftInset = left - winFrame.x
+  local rightInset = winRight - right
+
+  -- Search's card layout insets cards by ~8px on all outer sides, but its SwiftUI
+  -- AXGroup extends into the top window drag strip (topInset == 0 while bottomInset == 8).
+  local cardInset = nil
+  if bottomInset >= 4 and bottomInset <= 20 then
+    cardInset = bottomInset
+  elseif leftInset >= 4 and leftInset <= 20 then
+    cardInset = leftInset
+  elseif rightInset >= 4 and rightInset <= 20 then
+    cardInset = rightInset
+  end
+
+  if cardInset then
+    if recordInset ~= false then
+      searchObservedCardInset = cardInset
+    end
+    if topInset < cardInset and (bottom - (winFrame.y + cardInset)) >= 40 then
+      top = winFrame.y + cardInset
+    end
+  elseif recordInset ~= false and bottomInset == 0 and leftInset == 0 and rightInset == 0 then
+    searchObservedCardInset = 0
+  end
+
+  return {
+    x = left,
+    y = top,
+    w = math.max(4, right - left),
+    h = math.max(4, bottom - top),
+  }
+end
+
+local function applySearchFallbackCardInset(rect, winFrame, isLeft, isRight, isTop, isBottom)
+  local inset = searchObservedCardInset or 0
+  if inset <= 0 then
+    return rect
+  end
+  local halfGap = SEARCH_SPLIT_GAP * 0.5
+  local leftPad = isLeft and inset or halfGap
+  local rightPad = isRight and inset or halfGap
+  local topPad = isTop and inset or halfGap
+  local bottomPad = isBottom and inset or halfGap
+  local x = rect.x + leftPad
+  local y = rect.y + topPad
+  local w = math.max(4, rect.w - leftPad - rightPad)
+  local h = math.max(4, rect.h - topPad - bottomPad)
+  return normalizeSearchCardRect({ x = x, y = y, w = w, h = h }, winFrame, false) or rect
+end
+
+local function collectSearchPaneRectsFromAX(win, winFrame)
+  if not win or not hs.axuielement or not hs.axuielement.windowElement then
+    return {}
+  end
+  local okWin, axWin = pcall(hs.axuielement.windowElement, win)
+  if not okWin or not axWin then
+    return {}
+  end
+
+  local panes = {}
+  local function scan(el, depth)
+    if not el or depth > 4 then
+      return
+    end
+    local kids = axAttribute(el, "AXChildren")
+    if type(kids) ~= "table" then
+      return
+    end
+    for _, child in ipairs(kids) do
+      local role = axAttribute(child, "AXRole")
+      local subrole = axAttribute(child, "AXSubrole")
+      if role == "AXGroup" then
+        if subrole == "AXHostingView" then
+          scan(child, depth + 1)
+        else
+          local frame = axAttribute(child, "AXFrame")
+          if
+            frame
+            and frame.w
+            and frame.h
+            and frame.w >= 120
+            and frame.h >= winFrame.h * 0.5
+            and searchRectOverlapsWindow(frame, winFrame)
+          then
+            local norm = normalizeSearchCardRect(frame, winFrame, true)
+            if norm then
+              panes[#panes + 1] = norm
+            end
+          end
+        end
+      end
+    end
+  end
+
+  scan(axWin, 0)
+  table.sort(panes, function(a, b)
+    if math.abs(a.x - b.x) > 4 then
+      return a.x < b.x
+    end
+    return a.y < b.y
+  end)
+  return panes
 end
 
 local function resolveSearchPaneFromAX(app, winFrame)
@@ -2198,8 +2406,9 @@ local function resolveSearchPaneFromAX(app, winFrame)
           and frame.h
           and frame.w >= 120
           and frame.h >= winFrame.h * 0.5
+          and searchRectOverlapsWindow(frame, winFrame)
         then
-          return { x = frame.x, y = frame.y, w = frame.w, h = frame.h }
+          return normalizeSearchCardRect(frame, winFrame, true)
         end
       end
     end
@@ -2209,7 +2418,7 @@ local function resolveSearchPaneFromAX(app, winFrame)
   return nil
 end
 
-local function resolveSearchPaneFromSession(winFrame)
+local function resolveActiveSearchSplitFromSession()
   local session = searchNavigation.readSession and searchNavigation.readSession() or readSearchSession()
   if not session or type(session.splits) ~= "table" or session.active == nil then
     return nil
@@ -2228,40 +2437,57 @@ local function resolveSearchPaneFromSession(winFrame)
         end
       end
       if containsActive and focusedIdx then
-        local total = 0
-        for _, size in ipairs(split.sizes) do
-          total = total + (tonumber(size) or 0)
-        end
-        if total > 0 then
-          local offset = 0
-          for idx = 1, focusedIdx - 1 do
-            offset = offset + ((tonumber(split.sizes[idx]) or 0) / total)
-          end
-          local ratio = (tonumber(split.sizes[focusedIdx]) or 0) / total
-          if split.axis == "vertical" then
-            return {
-              x = winFrame.x,
-              y = winFrame.y + winFrame.h * offset,
-              w = winFrame.w,
-              h = winFrame.h * ratio,
-            }
-          end
-          return {
-            x = winFrame.x + winFrame.w * offset,
-            y = winFrame.y,
-            w = winFrame.w * ratio,
-            h = winFrame.h,
-          }
-        end
+        return split, focusedIdx
       end
     end
   end
   return nil
 end
 
-local function resolveSearchSidebarRect(app, winFrame)
+local function resolveSearchPaneFromSession(winFrame)
+  local split, focusedIdx = resolveActiveSearchSplitFromSession()
+  if not split or not focusedIdx then
+    return nil
+  end
+  local total = 0
+  for _, size in ipairs(split.sizes) do
+    total = total + (tonumber(size) or 0)
+  end
+  if total <= 0 then
+    return nil
+  end
+  local offset = 0
+  for idx = 1, focusedIdx - 1 do
+    offset = offset + ((tonumber(split.sizes[idx]) or 0) / total)
+  end
+  local ratio = (tonumber(split.sizes[focusedIdx]) or 0) / total
+  local isFirst = focusedIdx == 1
+  local isLast = focusedIdx == #split.tabs
+  if split.axis == "vertical" then
+    local raw = {
+      x = winFrame.x,
+      y = winFrame.y + winFrame.h * offset,
+      w = winFrame.w,
+      h = winFrame.h * ratio,
+    }
+    return applySearchFallbackCardInset(raw, winFrame, true, true, isFirst, isLast)
+  end
+  local raw = {
+    x = winFrame.x + winFrame.w * offset,
+    y = winFrame.y,
+    w = winFrame.w * ratio,
+    h = winFrame.h,
+  }
+  return applySearchFallbackCardInset(raw, winFrame, isFirst, isLast, true, true)
+end
+
+local function resolveSearchSidebarRect(app, win, winFrame)
   local sidebarWidth = SEARCH_DEFAULT_SIDEBAR_WIDTH
   local axRect = resolveSearchPaneFromAX(app, winFrame)
+  if not axRect then
+    local panes = collectSearchPaneRectsFromAX(win, winFrame)
+    axRect = panes[1]
+  end
   if axRect and axRect.x > winFrame.x + 80 and (axRect.x - winFrame.x) <= math.min(600, winFrame.w * 0.5) then
     sidebarWidth = axRect.x - winFrame.x
   end
@@ -2273,12 +2499,35 @@ local function resolveSearchSidebarRect(app, winFrame)
   }
 end
 
+local function searchWindowKey(win)
+  if win and win.id then
+    local ok, id = pcall(function() return win:id() end)
+    if ok and id then
+      return id
+    end
+  end
+  return "default"
+end
+
+local function searchRectsMatch(a, b)
+  if not a or not b then
+    return false
+  end
+  return math.abs(a.x - b.x) <= 2
+    and math.abs(a.y - b.y) <= 2
+    and math.abs(a.w - b.w) <= 2
+    and math.abs(a.h - b.h) <= 2
+end
+
 local function resolveSearchHighlightRect(app)
   if not app or app:bundleID() ~= SEARCH_BUNDLE_ID then
     return nil
   end
+  if app.isHidden and app:isHidden() then
+    return nil
+  end
   local win = app:focusedWindow() or app:mainWindow()
-  if not win or (win.isMinimized and win:isMinimized()) then
+  if not win or (win.isMinimized and win:isMinimized()) or (win.isVisible and not win:isVisible()) then
     return nil
   end
   local winFrame = win:frame()
@@ -2287,12 +2536,38 @@ local function resolveSearchHighlightRect(app)
   end
 
   if searchSidebarMode then
-    return resolveSearchSidebarRect(app, winFrame)
+    return resolveSearchSidebarRect(app, win, winFrame)
   end
 
   local axRect = resolveSearchPaneFromAX(app, winFrame)
+  if searchOptimisticRect then
+    local age = nowSeconds() - searchOptimisticRect.at
+    if age <= SEARCH_OPTIMISTIC_TTL and searchOptimisticRect.winKey == searchWindowKey(win) then
+      -- While Search is still transferring AX focus off the previous pane, hold the
+      -- optimistic target so the highlight never flickers back to the old pane.
+      if not axRect or (searchOptimisticRect.prevAxRect and searchRectsMatch(axRect, searchOptimisticRect.prevAxRect)) then
+        local clamped = normalizeSearchCardRect(searchOptimisticRect.rect, winFrame, false)
+        if clamped then
+          return clamped
+        end
+      end
+    end
+    searchOptimisticRect = nil
+  end
+
   if axRect then
     return axRect
+  end
+
+  local panes = collectSearchPaneRectsFromAX(win, winFrame)
+  if #panes == 1 then
+    return panes[1]
+  elseif #panes >= 2 then
+    local _, focusedIdx = resolveActiveSearchSplitFromSession()
+    if focusedIdx and panes[focusedIdx] then
+      return panes[focusedIdx]
+    end
+    return panes[1]
   end
 
   local sessionRect = resolveSearchPaneFromSession(winFrame)
@@ -2300,7 +2575,14 @@ local function resolveSearchHighlightRect(app)
     return sessionRect
   end
 
-  return { x = winFrame.x, y = winFrame.y, w = winFrame.w, h = winFrame.h }
+  return applySearchFallbackCardInset(
+    { x = winFrame.x, y = winFrame.y, w = winFrame.w, h = winFrame.h },
+    winFrame,
+    true,
+    true,
+    true,
+    true
+  )
 end
 
 local function refreshSearchHighlight(appOverride)
@@ -2328,11 +2610,83 @@ local function scheduleSearchSettleBurst()
     end
   end
   searchNavigation.settleTimers = {}
-  for _, delay in ipairs({ 0.04, 0.14, 0.30 }) do
+  for _, delay in ipairs(SEARCH_SETTLE_DELAYS) do
     local timer = hs.timer.doAfter(delay, function()
       refreshSearchHighlight()
     end)
     searchNavigation.settleTimers[#searchNavigation.settleTimers + 1] = timer
+  end
+end
+
+local function startSearchAxObserver(app)
+  if
+    not app
+    or app:bundleID() ~= SEARCH_BUNDLE_ID
+    or not hs.axuielement
+    or not hs.axuielement.observer
+    or not hs.axuielement.observer.new
+    or not hs.axuielement.applicationElement
+  then
+    return
+  end
+  local pid = app:pid()
+  if not pid then
+    return
+  end
+  if searchNavigation.axObserver and searchNavigation.axObserverPid == pid then
+    return
+  end
+  stopSearchAxObserver()
+
+  local okObs, obs = pcall(hs.axuielement.observer.new, pid)
+  if not okObs or not obs then
+    return
+  end
+  local okAx, axApp = pcall(hs.axuielement.applicationElement, app)
+  if not okAx or not axApp then
+    pcall(function() obs:stop() end)
+    return
+  end
+
+  obs:callback(function(_, _, notification)
+    local front = hs.application and hs.application.frontmostApplication and hs.application.frontmostApplication()
+    if not front or front:bundleID() ~= SEARCH_BUNDLE_ID then
+      hideSearchHighlight()
+      return
+    end
+    if notification == "AXWindowMoved" or notification == "AXWindowResized" then
+      local now = nowSeconds()
+      if (now - searchLastDragRefreshAt) >= SEARCH_DRAG_THROTTLE then
+        searchLastDragRefreshAt = now
+        refreshSearchHighlight(front)
+      end
+      scheduleSearchSettleBurst()
+      return
+    end
+    refreshSearchHighlight(front)
+  end)
+
+  for _, notif in ipairs({
+    "AXFocusedUIElementChanged",
+    "AXFocusedWindowChanged",
+    "AXMainWindowChanged",
+    "AXWindowMoved",
+    "AXWindowResized",
+    "AXWindowMiniaturized",
+    "AXWindowDeminiaturized",
+    "AXUIElementDestroyed",
+  }) do
+    pcall(function()
+      obs:addWatcher(axApp, notif)
+    end)
+  end
+
+  local okStart = pcall(function()
+    obs:start()
+  end)
+  if okStart then
+    searchNavigation.axObserver = obs
+    searchNavigation.axObserverPid = pid
   end
 end
 
@@ -2352,6 +2706,7 @@ local function startSearchPoller()
     local app = hs.application and hs.application.frontmostApplication and hs.application.frontmostApplication()
     if not app or app:bundleID() ~= SEARCH_BUNDLE_ID then
       stopSearchPoller()
+      stopSearchAxObserver()
       hideSearchHighlight()
       return
     end
@@ -2361,6 +2716,13 @@ end
 
 searchNavigation.readSession = readSearchSession
 searchNavigation.refreshHighlight = refreshSearchHighlight
+searchNavigation.normalizeCardRect = normalizeSearchCardRect
+searchNavigation.resetState = function()
+  searchLastCanvasState = nil
+  searchObservedCardInset = nil
+  searchOptimisticRect = nil
+  searchSessionCache = { mtime = nil, data = nil }
+end
 
 local function exitSearchSidebarMode(app)
   if not searchSidebarMode then
@@ -2432,6 +2794,7 @@ local function menuAction(menuPath, refreshesSearchHighlight)
       app:selectMenuItem(menuPath)
     end
     if refreshesSearchHighlight then
+      refreshSearchHighlight(app)
       scheduleSearchSettleBurst()
     end
   end
@@ -2905,17 +3268,19 @@ end
 refreshOrcaHighlight()
 
 -- Keep the Search active-pane / active-window highlight synchronized with app focus,
--- window geometry, mouse clicks, and pane focus changes.
+-- native AX notifications, window geometry, mouse clicks/drags, and session updates.
 if hs.application and hs.application.watcher then
   searchNavigation.appWatcher = hs.application.watcher.new(function(_, eventType, appObject)
     if not appObject or appObject:bundleID() ~= SEARCH_BUNDLE_ID then
       if eventType == hs.application.watcher.activated then
         stopSearchPoller()
+        stopSearchAxObserver()
         hideSearchHighlight()
       end
       return
     end
     if eventType == hs.application.watcher.activated then
+      startSearchAxObserver(appObject)
       startSearchPoller()
       refreshSearchHighlight(appObject)
       scheduleSearchSettleBurst()
@@ -2926,6 +3291,7 @@ if hs.application and hs.application.watcher then
     then
       exitSearchSidebarMode()
       stopSearchPoller()
+      stopSearchAxObserver()
       hideSearchHighlight()
     end
   end):start()
@@ -2934,13 +3300,23 @@ end
 if hs.window and hs.window.filter then
   local okFilter, wf = pcall(hs.window.filter.new, "Search")
   if okFilter and wf then
-    wf:subscribe({
+    local events = {
       hs.window.filter.windowMoved,
       hs.window.filter.windowFocused,
       hs.window.filter.windowUnfocused,
       hs.window.filter.windowMinimized,
       hs.window.filter.windowUnminimized,
-    }, function()
+    }
+    for _, extra in ipairs({
+      hs.window.filter.windowDestroyed,
+      hs.window.filter.windowHidden,
+      hs.window.filter.windowVisible,
+    }) do
+      if extra then
+        events[#events + 1] = extra
+      end
+    end
+    wf:subscribe(events, function()
       refreshSearchHighlight()
       scheduleSearchSettleBurst()
     end)
@@ -2954,8 +3330,16 @@ if
   and hs.eventtap.event.types
   and hs.eventtap.event.types.leftMouseUp
 then
+  local searchMouseEvents = { hs.eventtap.event.types.leftMouseUp }
+  if hs.eventtap.event.types.leftMouseDown then
+    table.insert(searchMouseEvents, 1, hs.eventtap.event.types.leftMouseDown)
+  end
+  if hs.eventtap.event.types.leftMouseDragged then
+    searchMouseEvents[#searchMouseEvents + 1] = hs.eventtap.event.types.leftMouseDragged
+  end
+
   searchNavigation.mouseTap = hs.eventtap.new(
-    { hs.eventtap.event.types.leftMouseUp },
+    searchMouseEvents,
     function(event)
       if event.getProperty and event:getProperty(EVENT_SOURCE_USER_DATA) == REPLAY_MARKER then
         return false
@@ -2964,16 +3348,75 @@ then
       if not app or app:bundleID() ~= SEARCH_BUNDLE_ID then
         return false
       end
+      local evType = event.getType and event:getType() or nil
+      if evType == hs.eventtap.event.types.leftMouseDown then
+        exitSearchSidebarMode(app)
+        local loc = event.location and event:location() or nil
+        local win = app:focusedWindow() or app:mainWindow()
+        local winFrame = win and win:frame() or nil
+        if loc and win and winFrame then
+          local panes = collectSearchPaneRectsFromAX(win, winFrame)
+          for _, pane in ipairs(panes) do
+            if
+              loc.x >= pane.x
+              and loc.x <= (pane.x + pane.w)
+              and loc.y >= pane.y
+              and loc.y <= (pane.y + pane.h)
+            then
+              local prevAxRect = resolveSearchPaneFromAX(app, winFrame)
+              searchOptimisticRect = {
+                rect = pane,
+                prevAxRect = prevAxRect,
+                at = nowSeconds(),
+                winKey = searchWindowKey(win),
+              }
+              showSearchHighlight(pane)
+              scheduleSearchSettleBurst()
+              return false
+            end
+          end
+        end
+        refreshSearchHighlight(app)
+        scheduleSearchSettleBurst()
+        return false
+      elseif evType == hs.eventtap.event.types.leftMouseDragged then
+        local now = nowSeconds()
+        if (now - searchLastDragRefreshAt) >= SEARCH_DRAG_THROTTLE then
+          searchLastDragRefreshAt = now
+          refreshSearchHighlight(app)
+        end
+        return false
+      end
+
+      -- leftMouseUp
       exitSearchSidebarMode(app)
+      searchOptimisticRect = nil
+      refreshSearchHighlight(app)
       scheduleSearchSettleBurst()
       return false
     end
   ):start()
 end
 
+if hs.pathwatcher and hs.fs and hs.fs.attributes and hs.fs.attributes(SEARCH_DATA_DIR) then
+  searchNavigation.sessionWatcher = hs.pathwatcher.new(SEARCH_DATA_DIR, function(paths)
+    for _, path in ipairs(paths) do
+      if path:match("session%.json") then
+        searchSessionCache = { mtime = nil, data = nil }
+        local app = hs.application and hs.application.frontmostApplication and hs.application.frontmostApplication()
+        if app and app:bundleID() == SEARCH_BUNDLE_ID then
+          refreshSearchHighlight(app)
+        end
+        return
+      end
+    end
+  end):start()
+end
+
 do
   local initialFrontmost = hs.application and hs.application.frontmostApplication and hs.application.frontmostApplication()
   if initialFrontmost and initialFrontmost:bundleID() == SEARCH_BUNDLE_ID then
+    startSearchAxObserver(initialFrontmost)
     startSearchPoller()
   end
 end
