@@ -17,6 +17,7 @@
     "cmd-shift-l": "layout.switch",
     "cmd-n": "space.new",
     "cmd-p": "mod.open:picker",
+    "cmd-shift-u": "mod.open:agent-usage",
     "cmd-shift-p": "app.palette",
     "cmd-,": "app.settings",
     "cmd-d": "pane.split:right",
@@ -36,6 +37,9 @@
     "cmd-/": "app.help",
     "cmd-shift-/": "app.help",
     "cmd-b": "layout.toggle:sidebar",
+    "cmd-shift-e": "layout.toggle:panel",
+    "cmd-alt-1": { "command": "layout.select", "args": { "stack": "panel-body", "child": "files" } },
+    "cmd-alt-2": { "command": "layout.select", "args": { "stack": "panel-body", "child": "changes" } },
     "cmd-=": "app.zoom_in",
     "cmd-+": "app.zoom_in",
     "cmd--": "app.zoom_out",
@@ -111,7 +115,8 @@
     "alt-f": "pane.zoom",
     "tab x": "pane.close",
     "tab s": "app.settings",
-    "tab shift-/": "app.help"
+    "tab shift-/": "app.help",
+    "cmd-e": "layout.toggle:panel"
   },
   "terminal": {
     "cmd-f": "terminal.search",
@@ -132,5 +137,43 @@
     "home": "smart-scroll.home",
     "end": "smart-scroll.end",
     "tab tab": "terminal.send_key:tab"
+  },
+  "mod:file-editor": {
+    "cmd-s": "file-editor.save",
+    "ctrl-w": "file-editor.close",
+    "cmd-w": "file-editor.close",
+    "cmd-f": "file-editor.find",
+    "cmd-alt-f": "file-editor.replace",
+    "cmd-g": "file-editor.find-next",
+    "cmd-shift-g": "file-editor.find-prev",
+    "escape": "file-editor.escape",
+    "cmd-shift-v": "file-editor.preview",
+    "ctrl-shift-v": "file-editor.preview",
+    "cmd-b": "file-editor.bold",
+    "cmd-i": "file-editor.italic",
+    "cmd-e": "file-editor.code",
+    "cmd-k": "file-editor.link",
+    "cmd-shift-x": "file-editor.strike",
+    "cmd-shift-8": "file-editor.bullets",
+    "cmd-shift-7": "file-editor.numbers",
+    "cmd-shift-9": "file-editor.tasks",
+    "cmd-/": "file-editor.comment",
+    "alt-up": "file-editor.line-up",
+    "alt-down": "file-editor.line-down",
+    "cmd-shift-d": "file-editor.duplicate",
+    "cmd-d": "file-editor.next-same",
+    "alt-f3": "file-editor.next-change",
+    "alt-shift-f3": "file-editor.prev-change",
+    "cmd-\\": "file-editor.split-right",
+    "cmd-alt-\\": "file-editor.other-side"
+  },
+  "mod:file-editor > Input": {
+    "cmd-f": "file-editor.find",
+    "ctrl-w": "file-editor.close",
+    "cmd-w": "file-editor.close",
+    "cmd-shift-v": "file-editor.preview",
+    "cmd-\\": "file-editor.split-right",
+    "cmd-alt-\\": "file-editor.other-side",
+    "ctrl-shift-v": "file-editor.preview"
   }
 }

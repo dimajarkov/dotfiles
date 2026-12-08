@@ -19,7 +19,6 @@ let
     ".local/bin/orbctl"
     ".claude/settings.json"
     ".claude/CLAUDE.md"
-    ".claude/skills/browser-routing"
   ];
 in {
   imports = [ ../../home.nix ];

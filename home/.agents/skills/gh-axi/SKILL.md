@@ -34,7 +34,7 @@ Before opening a browser or asking the user to unlock the desktop for a GitHub o
    Preserve the same repository, host, permissions, privacy review, and authorized action scope.
    Use supported authentication, never extracted browser cookies or undocumented upload endpoints.
 4. Fall back to Computer Use only when the task requires rendered/native interaction or the supported CLI/API routes have an evidenced gap.
-   State that gap and load `browser-routing` before browser interaction.
+   State that gap before browser interaction.
 
 For PR media, inspect `gh pr comment --help` for attachment support before using GitHub's file picker.
 Where supported, `gh pr comment <number> --repo <owner/repo> --body-file <caption-file> --attach <reviewed-file>` publishes the reviewed artifact programmatically.

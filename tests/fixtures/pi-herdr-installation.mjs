@@ -388,7 +388,7 @@ try {
     assert.ok(!toolNames.includes(name), `legacy tool still registered: ${name}`);
   for (const name of ["plan", "iterate", "subagent"])
     assert.ok(candidate.commands.some((command) => command.invocationName === name));
-  for (const name of ["subagents", "write-todos", "commit", "browser-routing"])
+  for (const name of ["subagents", "write-todos", "commit"])
     assert.equal(
       candidate.inventory.skills.filter((skill) => skill.name === name).length,
       1,

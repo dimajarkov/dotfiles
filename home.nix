@@ -590,6 +590,42 @@ in {
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/smart-scroll/mod.json";
   home.file.".config/herdr-app/mods/smart-scroll/main.js".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/smart-scroll/main.js";
+  home.file.".config/herdr-app/mods/cockpit-browser" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/cockpit-browser";
+    force = true;
+  };
+  home.file.".config/herdr-app/mods/file-icons" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/file-icons";
+    force = true;
+  };
+  home.file.".config/herdr-app/mods/spaces-sidebar" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/spaces-sidebar";
+    force = true;
+  };
+  home.file.".config/herdr-app/mods/better-sidebar" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/better-sidebar";
+    force = true;
+  };
+  home.file.".config/herdr-app/mods/skillsgate" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/skillsgate";
+    force = true;
+  };
+  home.file.".config/herdr-app/mods/skillshare" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/skillshare";
+    force = true;
+  };
+  home.file.".config/herdr-app/mods/file-editor" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/file-editor";
+    force = true;
+  };
+  home.file.".config/herdr-app/mods/editor-links" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/editor-links";
+    force = true;
+  };
+  home.file.".config/herdr-app/mods/agent-usage" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/agent-usage";
+    force = true;
+  };
   home.file.".config/hunk/config.toml".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/hunk/config.toml";
   home.file."AGENTS.md".source =
@@ -602,8 +638,6 @@ in {
     source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.agents/skills";
     force = true;
   };
-  home.file.".pi/agent/skills/browser-routing".source =
-    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.agents/skills/browser-routing";
   home.file.".pi/agent/skills/one-bin".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.agents/skills/one-bin";
   home.file.".pi/agent/skills/no-mistakes".source =
@@ -620,10 +654,15 @@ in {
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.claude/statusline.sh";
   home.file.".gemini/antigravity-cli/statusline.sh".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.gemini/antigravity-cli/statusline.sh";
+  # Antigravity CLI atomically rewrites settings.json (0600) and stores runtime state
+  # (trustedWorkspaces, model, permissions) there, so merge defaults instead of symlinking.
+  home.activation.configureAntigravitySettings = config.lib.dag.entryAfter [ "linkGeneration" ] ''
+    run ${pkgs.python3}/bin/python3 ${./scripts/configure-antigravity-settings.py} \
+      --destination "${config.home.homeDirectory}/.gemini/antigravity-cli/settings.json" \
+      --color-scheme "adaptive"
+  '';
   home.file.".claude/CLAUDE.md".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/AGENTS.md";
-  home.file.".claude/skills/browser-routing".source =
-    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.agents/skills/browser-routing";
   home.file.".claude/skills/rex-review".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.agents/skills/rex-review";
   home.file.".codex/AGENTS.md".source =
@@ -641,8 +680,6 @@ in {
     config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.pi/agent/npm/node_modules/pi-mcp-adapter/skills";
   home.file.".codex/skills/pi-plannotator".source =
     config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.pi/agent/npm/node_modules/@plannotator/pi-extension/skills";
-  home.file.".codex/skills/browser-routing".source =
-    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.agents/skills/browser-routing";
   home.file."OPINIONS.md".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/OPINIONS.md";
 }

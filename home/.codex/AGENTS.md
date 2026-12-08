@@ -6,7 +6,6 @@ Do not route work through Claude Code, Claude docs adapters, Claude compatibilit
 ## Shared agent instructions
 
 Read `~/AGENTS.md` for shared instructions.
-For browser tasks, including local UI proof and PDF rendering, follow `~/.agents/skills/browser-routing/SKILL.md` before launching anything.
 
 ## Delegation
 

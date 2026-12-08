@@ -12,6 +12,13 @@ local buttonPresses = 0
 local selectedMenuItems = {}
 local timers = {}
 local keyActions = {}
+local postedEvents = {}
+local leftClicks = {}
+local mouseEvents = {}
+local canvasFrames = {}
+local canvasElements = nil
+local canvasVisible = false
+local mousePos = { x = 20, y = 20 }
 local typedText = {}
 local hotkeys = {}
 local requestedBundleID
@@ -19,7 +26,10 @@ local applicationUnhidden = false
 local applicationActivated = false
 local button
 local keyTapCallback
+local mouseTapCallback
 local hoveredQueries = 0
+local frontmostBundleID = "company.thebrowser.Browser"
+local frontmostPid = 41
 
 local function element(attributes, parent)
   return {
@@ -53,10 +63,10 @@ local scrollArea = element({
 local outline = element({ AXRole = "AXOutline" }, scrollArea)
 local app = {
   bundleID = function()
-    return "company.thebrowser.Browser"
+    return frontmostBundleID
   end,
   pid = function()
-    return 41
+    return frontmostPid
   end,
   name = function()
     return "Arc"
@@ -103,12 +113,40 @@ local hs = {
   eventtap = {
     event = {
       properties = { eventSourceUserData = "sourceUserData" },
-      types = { keyDown = "keyDown" },
-      newKeyEvent = function()
-        return {
-          setProperty = function() end,
-          post = function() end,
+      types = {
+        keyDown = "keyDown",
+        leftMouseDown = "leftMouseDown",
+        leftMouseDragged = "leftMouseDragged",
+        leftMouseUp = "leftMouseUp",
+      },
+      newMouseEvent = function(eventType, point)
+        local ev = {
+          eventType = eventType,
+          point = { x = point.x, y = point.y },
+          properties = {},
         }
+        function ev:setProperty(prop, value)
+          self.properties[prop] = value
+        end
+        function ev:post()
+          mouseEvents[#mouseEvents + 1] = self
+        end
+        return ev
+      end,
+      newKeyEvent = function(modifiers, key, isDown)
+        local ev = {
+          modifiers = modifiers,
+          key = key,
+          isDown = isDown,
+          properties = {},
+        }
+        function ev:setProperty(prop, value)
+          self.properties[prop] = value
+        end
+        function ev:post()
+          postedEvents[#postedEvents + 1] = self
+        end
+        return ev
       end,
     },
     isSecureInputEnabled = function()
@@ -120,8 +158,16 @@ local hs = {
     keyStrokes = function(text)
       typedText[#typedText + 1] = text
     end,
-    new = function(_, callback)
-      keyTapCallback = callback
+    leftClick = function(point)
+      leftClicks[#leftClicks + 1] = { x = point.x, y = point.y }
+      mousePos = { x = point.x, y = point.y }
+    end,
+    new = function(events, callback)
+      if events and events[1] == "keyDown" then
+        keyTapCallback = callback
+      elseif events and (events[1] == "leftMouseUp" or events[1] == "leftMouseDown") then
+        mouseTapCallback = callback
+      end
       return {
         start = function(self)
           return self
@@ -144,17 +190,92 @@ local hs = {
   keycodes = {
     map = {
       ["\\"] = 92,
+      tab = 48,
+      escape = 53,
+      ["return"] = 36,
+      delete = 51,
+      left = 123,
+      right = 124,
+      up = 126,
+      down = 125,
+      a = 0,
+      b = 11,
+      c = 8,
+      d = 2,
+      e = 14,
+      f = 3,
+      h = 4,
+      j = 38,
+      k = 40,
+      l = 37,
+      n = 45,
+      p = 35,
+      q = 12,
+      r = 15,
+      s = 1,
       t = 17,
-      x = 120,
-      l = 108,
-      [";"] = 59,
-      j = 106,
-      k = 107,
-      h = 104,
-      v = 118,
+      v = 9,
+      w = 13,
+      x = 7,
+      [";"] = 41,
+      ["-"] = 27,
+      ["="] = 24,
+      ["/"] = 44,
+      ["["] = 33,
+      ["]"] = 30,
+      [","] = 43,
+      ["0"] = 29,
+      ["1"] = 18,
+      ["2"] = 19,
+      ["3"] = 20,
+      ["4"] = 21,
+      ["5"] = 23,
+      ["6"] = 22,
+      ["7"] = 26,
+      ["8"] = 28,
+      ["9"] = 25,
     },
   },
-  mouse = { absolutePosition = function() return { x = 20, y = 20 } end },
+  mouse = {
+    absolutePosition = function(pos)
+      if pos then
+        mousePos = { x = pos.x, y = pos.y }
+        return mousePos
+      end
+      return { x = mousePos.x, y = mousePos.y }
+    end,
+  },
+  canvas = {
+    windowLevels = { floating = 3 },
+    windowBehaviors = { canJoinAllSpaces = 1 },
+    new = function(frame)
+      canvasFrames[#canvasFrames + 1] = frame
+      local obj = {}
+      function obj:level() return self end
+      function obj:behavior() return self end
+      function obj:clickActivating() return self end
+      function obj:frame(f)
+        canvasFrames[#canvasFrames + 1] = f
+        return self
+      end
+      function obj:replaceElements(elements)
+        canvasElements = elements
+        return self
+      end
+      function obj:show()
+        canvasVisible = true
+        return self
+      end
+      function obj:hide()
+        canvasVisible = false
+        return self
+      end
+      function obj:delete()
+        canvasVisible = false
+      end
+      return obj
+    end,
+  },
   pathwatcher = {
     new = function()
       return { start = function(self) return self end }
@@ -190,18 +311,33 @@ local hs = {
 
 _G.hs = hs
 
-local function keyEvent(keyCode)
-  return {
-    getProperty = function()
-      return nil
-    end,
-    getKeyCode = function()
-      return keyCode
-    end,
-    getFlags = function()
-      return {}
-    end,
+local function keyEvent(keyCode, flags, userData)
+  local eventFlags = flags or {}
+  local eventUserData = userData
+  local ev = {
+    keyCode = keyCode,
+    flags = eventFlags,
+    properties = { sourceUserData = eventUserData },
   }
+  function ev:getProperty(prop)
+    return self.properties[prop]
+  end
+  function ev:setProperty(prop, value)
+    self.properties[prop] = value
+  end
+  function ev:getKeyCode()
+    return self.keyCode
+  end
+  function ev:getFlags()
+    return self.flags
+  end
+  function ev:copy()
+    return keyEvent(self.keyCode, self.flags, self.properties.sourceUserData)
+  end
+  function ev:post()
+    postedEvents[#postedEvents + 1] = self
+  end
+  return ev
 end
 
 if mode == "reload-open" or mode == "reload-submit" then
@@ -238,6 +374,463 @@ if mode == "zen" then
   assert(requestedBundleID == "app.zen-browser.zen", "Cmd+3 must focus Zen")
   assert(applicationUnhidden, "Zen must be unhidden")
   assert(applicationActivated, "Zen must bring all windows to the front")
+  return
+end
+
+if mode == "orca" then
+  local function assertSameMods(actual, expected, label)
+    assert(#actual == #expected, label .. ": modifier count mismatch")
+    for i = 1, #expected do
+      assert(actual[i] == expected[i], label .. ": expected modifier " .. expected[i] .. ", got " .. tostring(actual[i]))
+    end
+  end
+
+  local function assertOrcaChord(keyName, flags, expectedMods, expectedKey)
+    keyActions = {}
+    assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true, "Tab prefix must be consumed")
+    assert(keyTapCallback(keyEvent(hs.keycodes.map[keyName], flags)) == true, "Followup " .. keyName .. " must be consumed")
+    assert(#keyActions == 1, "Expected 1 shortcut for " .. keyName .. ", got " .. #keyActions)
+    assertSameMods(keyActions[1].modifiers, expectedMods, keyName)
+    assert(keyActions[1].key == expectedKey, keyName .. ": expected key " .. expectedKey .. ", got " .. tostring(keyActions[1].key))
+  end
+
+  frontmostBundleID = "com.stablyai.orca"
+  frontmostPid = 99
+
+  -- Modified Tab keys must pass straight through to Orca.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab, { shift = true })) == false)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab, { ctrl = true })) == false)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab, { cmd = true })) == false)
+
+  -- Plain Tab-prefix chords migrated from Herdr.
+  assertOrcaChord("q", nil, { "cmd" }, "q")
+  assertOrcaChord("b", nil, { "cmd" }, "b")
+  assertOrcaChord("e", nil, { "cmd" }, "p")
+  assertOrcaChord("c", nil, { "cmd" }, "t")
+  assertOrcaChord("p", nil, { "cmd", "shift" }, "[")
+  assertOrcaChord("n", nil, { "cmd", "shift" }, "]")
+  for digit = 1, 9 do
+    assertOrcaChord(tostring(digit), nil, { "ctrl" }, tostring(digit))
+  end
+  -- Fallback pane navigation when DB state is unavailable.
+  assertOrcaChord("l", nil, { "cmd" }, "[")
+  assertOrcaChord("left", { fn = true }, { "cmd" }, "[")
+  assertOrcaChord("k", nil, { "cmd" }, "[")
+  assertOrcaChord("up", { fn = true }, { "cmd" }, "[")
+  assertOrcaChord(";", nil, { "cmd" }, "]")
+  assertOrcaChord("right", { fn = true }, { "cmd" }, "]")
+  assertOrcaChord("j", nil, { "cmd" }, "]")
+  assertOrcaChord("down", { fn = true }, { "cmd" }, "]")
+  assertOrcaChord("h", nil, { "cmd" }, "d")
+  assertOrcaChord("v", nil, { "cmd", "shift" }, "d")
+  assertOrcaChord("-", nil, { "cmd", "shift" }, "d")
+  assertOrcaChord("f", nil, { "cmd", "shift" }, "return")
+  assertOrcaChord("x", nil, { "cmd" }, "w")
+  assertOrcaChord("s", nil, { "cmd" }, ",")
+
+  -- 2D directional navigation across split Tab Groups + highlight overlay.
+  _G.orcaNavigation.resetTransientState()
+  local mockOrcaState = {
+    worktreeId = "wt-1",
+    ui = {
+      activeView = "terminal",
+      sidebarOpen = true,
+      sidebarWidth = 200,
+      rightSidebarOpen = false,
+      statusBarVisible = true,
+    },
+    settings = { experimentalAppRail = true },
+    activeGroupId = "g-left",
+    tabGroups = {
+      { id = "g-left", activeTabId = "chat-1" },
+      { id = "g-top-right", activeTabId = "chat-2" },
+      { id = "g-bottom-right", activeTabId = "chat-3" },
+    },
+    tabGroupLayout = {
+      type = "split",
+      direction = "horizontal",
+      ratio = 0.5,
+      first = { type = "leaf", groupId = "g-left" },
+      second = {
+        type = "split",
+        direction = "vertical",
+        ratio = 0.5,
+        first = { type = "leaf", groupId = "g-top-right" },
+        second = { type = "leaf", groupId = "g-bottom-right" },
+      },
+    },
+    terminalLayoutsByTabId = {},
+  }
+  _G.orcaNavigation.readState = function()
+    return mockOrcaState
+  end
+
+  -- Move right from g-left -> g-top-right via Tab ; (clicks target and restores mouse).
+  leftClicks = {}
+  canvasFrames = {}
+  mousePos = { x = 50, y = 60 }
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map[";"])) == true)
+  assert(canvasVisible == true, "Highlight canvas must be visible after navigating right")
+  assert(canvasFrames[#canvasFrames].x > 600, "Highlight must move to right pane")
+  assert(_G.orcaNavigation.clickTimer, "Cross-group focus must schedule a click")
+  _G.orcaNavigation.clickTimer:fire()
+  assert(#leftClicks == 1 and leftClicks[1].x > 600, "Must click inside right pane")
+  assert(mousePos.x == 50 and mousePos.y == 60, "Must restore original mouse position")
+
+  -- Rapidly move down from g-top-right -> g-bottom-right via Tab + Down (with macOS fn=true)
+  -- even before SQLite updates activeGroupId (optimistic tracking).
+  leftClicks = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.down, { fn = true })) == true)
+  assert(canvasFrames[#canvasFrames].y > 300, "Highlight must move to bottom-right pane")
+  _G.orcaNavigation.clickTimer:fire()
+  assert(#leftClicks == 1 and leftClicks[1].y > 300, "Must click inside bottom-right pane")
+
+  -- Move back left from g-bottom-right -> g-left via Tab l.
+  leftClicks = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.l)) == true)
+  assert(canvasFrames[#canvasFrames].x < 400, "Highlight must move back to left pane")
+  _G.orcaNavigation.clickTimer:fire()
+  assert(#leftClicks == 1 and leftClicks[1].x < 400, "Must click inside left pane")
+
+  -- Edge no-op: pressing Tab l on leftmost pane does not click or crash.
+  leftClicks = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.l)) == true)
+  assert(#leftClicks == 0 and _G.orcaNavigation.clickTimer == nil, "Left edge must be a no-op")
+
+  -- Tab f zooms a split Tab Group to max (0.85) and pressing Tab f again restores 0.50.
+  local function drainDragTimers()
+    local guard = 0
+    while _G.orcaNavigation.dragTimer and guard < 20 do
+      guard = guard + 1
+      local t = _G.orcaNavigation.dragTimer
+      t:fire()
+    end
+  end
+
+  mouseEvents = {}
+  mousePos = { x = 100, y = 120 }
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.f)) == true)
+  drainDragTimers()
+  assert(#mouseEvents >= 3, "Tab f on split Tab Group must drag the split divider")
+  assert(mouseEvents[1].eventType == "leftMouseDown")
+  assert(mouseEvents[#mouseEvents].eventType == "leftMouseUp")
+  assert(mouseEvents[#mouseEvents].point.x > mouseEvents[1].point.x, "Zooming left pane must drag divider right")
+  assert(mousePos.x == 100 and mousePos.y == 120, "Tab f must restore cursor position")
+  assert(canvasFrames[#canvasFrames].w > 750, "Highlight must expand to zoomed pane width")
+
+  -- Second Tab f restores divider back to original 0.50 ratio.
+  mouseEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.f)) == true)
+  drainDragTimers()
+  assert(#mouseEvents >= 3, "Second Tab f must drag divider back")
+  assert(mouseEvents[#mouseEvents].point.x < mouseEvents[1].point.x, "Restore must drag divider left")
+  assert(canvasFrames[#canvasFrames].w < 550, "Highlight must restore to original pane width")
+
+  -- Tab r enters Herdr-style Resize Mode (amber border), resizes with ; / l / 0, and exits on Return.
+  assert(_G.orcaNavigation.isResizeMode() == false)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.r)) == true)
+  assert(_G.orcaNavigation.isResizeMode() == true, "Tab r must enter Resize Mode")
+  assert(canvasElements and canvasElements[1].strokeWidth == 3, "Resize Mode must show thick amber border")
+  assert(canvasElements[1].strokeColor.red > 0.9, "Resize Mode border must be amber")
+
+  mouseEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map[";"])) == true)
+  drainDragTimers()
+  assert(#mouseEvents >= 3 and mouseEvents[#mouseEvents].point.x > mouseEvents[1].point.x, "; in Resize Mode must drag divider right")
+  assert(_G.orcaNavigation.isResizeMode() == true, "Resize Mode must stay active after resize step")
+
+  mouseEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["0"])) == true)
+  drainDragTimers()
+  assert(#mouseEvents >= 3, "0 in Resize Mode must equalize divider")
+
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["return"])) == true)
+  assert(_G.orcaNavigation.isResizeMode() == false, "Return must exit Resize Mode")
+  assert(canvasElements and canvasElements[1].strokeWidth == 2, "Exiting Resize Mode must restore normal blue border")
+
+  -- 2-pane internal terminal split uses native Cmd+] without mouse click.
+  mockOrcaState = {
+    worktreeId = "wt-2",
+    ui = { activeView = "terminal", sidebarOpen = false, rightSidebarOpen = false, statusBarVisible = false },
+    settings = { experimentalAppRail = false },
+    activeGroupId = "g-term",
+    tabGroups = { { id = "g-term", activeTabId = "t-1" } },
+    tabGroupLayout = { type = "leaf", groupId = "g-term" },
+    terminalLayoutsByTabId = {
+      ["t-1"] = {
+        activeLeafId = "leaf-1",
+        root = {
+          type = "split",
+          direction = "vertical",
+          ratio = 0.5,
+          first = { type = "leaf", leafId = "leaf-1" },
+          second = { type = "leaf", leafId = "leaf-2" },
+        },
+      },
+    },
+  }
+  keyActions = {}
+  leftClicks = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map[";"])) == true)
+  assert(#leftClicks == 0, "2-pane terminal split should use native Cmd+] instead of mouse click")
+  assert(#keyActions == 1 and keyActions[1].key == "]", "Expected Cmd+] for 2-pane terminal split")
+  assert(canvasFrames[#canvasFrames].x >= 600, "Highlight must jump to right terminal sub-pane")
+
+  -- Hide highlight when Orca is in Settings view.
+  mockOrcaState.ui.activeView = "settings"
+  _G.orcaNavigation.refreshHighlight(app)
+  assert(canvasVisible == false, "Highlight must hide outside workspace view")
+
+  -- AC-1: Sidebar toggle (Tab b / Cmd+B / Cmd+L) updates immediately even while DB is stale.
+  _G.orcaNavigation.resetTransientState()
+  mockOrcaState = {
+    worktreeId = "wt-ac1",
+    ui = {
+      activeView = "terminal",
+      sidebarOpen = true,
+      sidebarWidth = 280,
+      rightSidebarOpen = false,
+      rightSidebarWidth = 350,
+      statusBarVisible = true,
+    },
+    settings = { experimentalAppRail = true },
+    activeGroupId = "g-main",
+    tabGroups = { { id = "g-main", activeTabId = "chat-1" } },
+    tabGroupLayout = { type = "leaf", groupId = "g-main" },
+    terminalLayoutsByTabId = {},
+  }
+  _G.orcaNavigation.refreshHighlight(app)
+  assert(canvasFrames[#canvasFrames].x == 321, "Open sidebar must start highlight at 40+280+1=321")
+
+  -- Press Tab b to hide sidebar; DB STILL has sidebarOpen=true!
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.b)) == true)
+  assert(canvasFrames[#canvasFrames].x == 40, "Hiding sidebar must immediately move highlight to x=40")
+  -- Even if a refresh runs before DB flushes, highlight must NOT jump back to stale x=321.
+  _G.orcaNavigation.refreshHighlight(app)
+  assert(canvasFrames[#canvasFrames].x == 40, "Stale DB sidebarOpen=true must not revert hidden sidebar highlight")
+  -- Press Tab b again to re-open sidebar; highlight must immediately return to x=321.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.b)) == true)
+  assert(canvasFrames[#canvasFrames].x == 321, "Re-opening sidebar must immediately return highlight to x=321")
+
+  -- Passive Cmd+L toggles right sidebar optimistically without consuming the key.
+  local beforeWidth = canvasFrames[#canvasFrames].w
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.l, { cmd = true })) == false)
+  assert(canvasFrames[#canvasFrames].w == beforeWidth - 350, "Cmd+L must immediately shrink width by rightSidebarWidth")
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.l, { cmd = true })) == false)
+  assert(canvasFrames[#canvasFrames].w == beforeWidth, "Second Cmd+L must restore full width")
+
+  -- AC-2 & AC-3: Tab h splits right and immediately highlights ONLY the new right empty split pane.
+  _G.orcaNavigation.resetTransientState()
+  mockOrcaState.ui.sidebarOpen = false
+  _G.orcaNavigation.refreshHighlight(app)
+  local fullFrame = canvasFrames[#canvasFrames]
+  assert(fullFrame.x == 40 and fullFrame.w == 1160, "Expected full unsplit content rect (40, w=1160)")
+
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.h)) == true)
+  local rightSplitFrame = canvasFrames[#canvasFrames]
+  assert(rightSplitFrame.x == 40 + 580, "Tab h must highlight ONLY the new right half (x=620), got " .. tostring(rightSplitFrame.x))
+  assert(rightSplitFrame.w == 580, "Tab h right split width must be 580, got " .. tostring(rightSplitFrame.w))
+
+  -- Navigating left from the empty right split focuses the original left pane.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.l)) == true)
+  assert(canvasFrames[#canvasFrames].x == 40 and canvasFrames[#canvasFrames].w == 580, "Tab l must move highlight to left half")
+  if _G.orcaNavigation.clickTimer then _G.orcaNavigation.clickTimer:fire() end
+
+  -- Navigating right moves back to the empty right split pane.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map[";"])) == true)
+  assert(canvasFrames[#canvasFrames].x == 620 and canvasFrames[#canvasFrames].w == 580, "Tab ; must move highlight back to right half")
+  if _G.orcaNavigation.clickTimer then _G.orcaNavigation.clickTimer:fire() end
+
+  -- Closing the empty right split with Tab x immediately snaps highlight back to full width.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.x)) == true)
+  assert(canvasFrames[#canvasFrames].x == 40 and canvasFrames[#canvasFrames].w == 1160, "Tab x on empty split must immediately restore full parent rect")
+
+  -- Tab v splits down and immediately highlights ONLY the new bottom half.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.v)) == true)
+  local bottomSplitFrame = canvasFrames[#canvasFrames]
+  assert(bottomSplitFrame.y > 300 and bottomSplitFrame.h < 450, "Tab v must highlight ONLY the new bottom half")
+
+  -- Promoting virtual split when a real new group appears in SQLite seamlessly reconciles it.
+  mockOrcaState.tabGroups = {
+    { id = "g-main", activeTabId = "chat-1" },
+    { id = "g-real-new", activeTabId = "chat-new" },
+  }
+  mockOrcaState.tabGroupLayout = {
+    type = "split",
+    direction = "vertical",
+    ratio = 0.5,
+    first = { type = "leaf", groupId = "g-main" },
+    second = { type = "leaf", groupId = "g-real-new" },
+  }
+  mockOrcaState.activeGroupId = "g-real-new"
+  _G.orcaNavigation.refreshHighlight(app)
+  assert(canvasFrames[#canvasFrames].y > 300, "Promoted real split group must stay highlighted in bottom half")
+
+  -- AC-4: Manual mouse drag on a split divider immediately updates highlight without stale ratio memory.
+  _G.orcaNavigation.resetTransientState()
+  mockOrcaState = {
+    worktreeId = "wt-ac4",
+    ui = { activeView = "terminal", sidebarOpen = false, rightSidebarOpen = false, statusBarVisible = false },
+    settings = { experimentalAppRail = false },
+    activeGroupId = "g-left",
+    tabGroups = {
+      { id = "g-left", activeTabId = "chat-1" },
+      { id = "g-right", activeTabId = "chat-2" },
+    },
+    tabGroupLayout = {
+      type = "split",
+      direction = "horizontal",
+      ratio = 0.5,
+      first = { type = "leaf", groupId = "g-left" },
+      second = { type = "leaf", groupId = "g-right" },
+    },
+    terminalLayoutsByTabId = {},
+  }
+  _G.orcaNavigation.refreshHighlight(app)
+  assert(canvasFrames[#canvasFrames].w == 600, "Initial 50/50 left pane width must be 600")
+  assert(mouseTapCallback, "Mouse tap callback must be registered")
+  local function mockMouseEvent(evType, x, y)
+    return {
+      getType = function() return evType end,
+      getProperty = function() return nil end,
+      location = function() return { x = x, y = y } end,
+    }
+  end
+  -- Drag divider from x=600 to x=840 (ratio 0.70) while DB still says 0.50.
+  mouseTapCallback(mockMouseEvent("leftMouseDown", 600, 300))
+  mouseTapCallback(mockMouseEvent("leftMouseUp", 840, 300))
+  assert(canvasFrames[#canvasFrames].w == 840, "Manual mouse divider drag must immediately resize highlight to 840, got " .. tostring(canvasFrames[#canvasFrames].w))
+
+  -- Navigating to an AI chat pane clicks directly inside the bottom composer textarea so typing works immediately.
+  _G.orcaNavigation.resetTransientState()
+  mockOrcaState = {
+    worktreeId = "wt-chat-focus",
+    ui = { activeView = "terminal", sidebarOpen = false, rightSidebarOpen = false, statusBarVisible = false },
+    settings = { experimentalAppRail = false },
+    activeGroupId = "g-left",
+    tabGroups = {
+      { id = "g-left", activeTabId = "editor-1" },
+      { id = "g-right-top", activeTabId = "structured-agent-session-abc" },
+      { id = "g-right-bottom", activeTabId = "chat-short" },
+    },
+    unifiedTabs = {
+      { id = "editor-1", contentType = "editor" },
+      { id = "structured-agent-session-abc", contentType = "agent-session" },
+      { id = "chat-short", contentType = "agent-session" },
+    },
+    tabGroupLayout = {
+      type = "split",
+      direction = "horizontal",
+      ratio = 0.5,
+      first = { type = "leaf", groupId = "g-left" },
+      second = {
+        type = "split",
+        direction = "vertical",
+        ratio = 0.8125,
+        first = { type = "leaf", groupId = "g-right-top" },
+        second = { type = "leaf", groupId = "g-right-bottom" },
+      },
+    },
+    terminalLayoutsByTabId = {},
+  }
+  leftClicks = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map[";"])) == true)
+  _G.orcaNavigation.clickTimer:fire()
+  assert(#leftClicks == 1)
+  assert(leftClicks[1].x == 900, "Normal chat pane clickX must be horizontally centered at 900, got " .. tostring(leftClicks[1].x))
+  assert(leftClicks[1].y == 650 - 112, "Normal chat pane clickY must hit composer textarea at 538, got " .. tostring(leftClicks[1].y))
+
+  -- Navigating down to a short AI chat pane (h=150) clicks inside its short composer textarea.
+  leftClicks = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.j)) == true)
+  _G.orcaNavigation.clickTimer:fire()
+  assert(#leftClicks == 1)
+  assert(leftClicks[1].x == 900)
+  assert(leftClicks[1].y == 800 - 60, "Short chat pane clickY must hit composer textarea at 740, got " .. tostring(leftClicks[1].y))
+
+  -- Navigating left back to an editor pane clicks its safe top-left margin (not composer bottom).
+  leftClicks = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.l)) == true)
+  _G.orcaNavigation.clickTimer:fire()
+  assert(#leftClicks == 1)
+  assert(leftClicks[1].x == 14 and leftClicks[1].y == 50, "Editor pane click must stay at safe top-left margin")
+
+  -- Restore nil readState for remaining chord tests.
+  _G.orcaNavigation.resetTransientState()
+  _G.orcaNavigation.readState = function() return nil end
+
+  -- Shifted Tab-prefix chords migrated from Herdr.
+  assertOrcaChord("n", { shift = true }, { "cmd" }, "n")
+  assertOrcaChord("w", { shift = true }, { "cmd", "alt" }, "r")
+  assertOrcaChord("d", { shift = true }, { "cmd", "shift" }, "delete")
+  assertOrcaChord("t", { shift = true }, { "cmd" }, "r")
+  assertOrcaChord("x", { shift = true }, { "cmd" }, "w")
+
+  -- Tab Shift+/ opens Orca's Help menu item.
+  selectedMenuItems = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["/"], { shift = true })) == true)
+  assert(#selectedMenuItems == 1)
+  assert(selectedMenuItems[1][1] == "Help" and selectedMenuItems[1][2] == "Explore Orca")
+
+  -- Tab Tab immediately sends a marked literal Tab (down + up).
+  postedEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(#postedEvents == 2, "Tab Tab must post marked Tab down and up")
+  assert(postedEvents[1].key == "tab" and postedEvents[1].isDown == true)
+  assert(postedEvents[2].key == "tab" and postedEvents[2].isDown == false)
+  assert(postedEvents[1].properties.sourceUserData == 0x56494D)
+
+  -- Tab Escape cancels prefix mode cleanly without replaying Tab.
+  postedEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.escape)) == true)
+  assert(#postedEvents == 0, "Tab Escape must not replay Tab")
+
+  -- Tab followed by an unbound key replays Tab then the key, both marked.
+  postedEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.a)) == true)
+  assert(#postedEvents == 3, "Unbound followup must replay Tab down/up plus followup event")
+  assert(postedEvents[1].key == "tab" and postedEvents[1].isDown == true)
+  assert(postedEvents[2].key == "tab" and postedEvents[2].isDown == false)
+  assert(postedEvents[3].keyCode == hs.keycodes.map.a)
+  assert(postedEvents[3].properties.sourceUserData == 0x56494D)
+
+  -- Timeout replays Tab if Orca stays frontmost, and drops it if focus moved.
+  postedEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  timers[#timers]:fire()
+  assert(#postedEvents == 2 and postedEvents[1].key == "tab")
+
+  postedEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  frontmostBundleID = "com.apple.Terminal"
+  frontmostPid = 123
+  timers[#timers]:fire()
+  assert(#postedEvents == 0, "Timeout after switching away from Orca must not replay Tab")
+
+  -- Non-Orca / non-Arc apps do not intercept Tab.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == false)
   return
 end
 

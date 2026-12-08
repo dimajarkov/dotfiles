@@ -14,14 +14,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class MonitorAssignmentTests(unittest.TestCase):
-    def test_first_three_on_external_and_last_four_on_laptop(self):
+    def test_first_five_on_external_and_last_three_on_laptop(self):
         config = tomllib.loads((ROOT / "home/.aerospace.toml").read_text())
         assignments = config["workspace-to-monitor-force-assignment"]
         builtin = "Built-in Retina Display"
-        external_workspaces = {"1", "2", "3"}
+        external_workspaces = {"1", "2", "3", "browse", "os-finances"}
         for external in ["LS49C95xU", "LEN S24e-10", "DELL U3225QE", None]:
             monitors = [builtin] + ([external] if external else [])
-            for workspace in ["1", "2", "3", "browse", "os-finances", "warrior-v2", "jobs"]:
+            for workspace in ["1", "2", "3", "browse", "os-finances", "warrior-v2", "jobs", "8"]:
                 with self.subTest(external=external, workspace=workspace):
                     patterns = assignments[workspace]
                     if isinstance(patterns, str):

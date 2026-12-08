@@ -14,7 +14,6 @@
   "defaultProjectTrust": "ask",
   "quietStartup": true,
   "hideThinkingBlock": true,
-  "showCacheMissNotices": false,
   "editorPaddingX": 1,
   "outputPad": 0,
   "autocompleteMaxVisible": 8,
@@ -79,11 +78,17 @@
     "openai-codex/gpt-6.1-sol"
   ],
   "fullscreenScrollbar": "auto",
-  "lastChangelogVersion": "1.6.0",
+  "lastChangelogVersion": "1.8.0",
   "treeFilterMode": "default",
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-mcp-adapter@2.20.1\",\"scope\":\"user\"}": "2.20.1",
     "{\"source\":\"npm:pi-web-access@0.33.0\",\"scope\":\"user\"}": "0.33.0",
     "{\"source\":\"npm:pi-image-view@0.4.0\",\"scope\":\"user\"}": "0.4.0"
+  },
+  "notices": {
+    "cacheMisses": false,
+    "cacheWarming": false,
+    "compactionCosts": false,
+    "reasoningDrops": false
   }
 }

@@ -3,7 +3,6 @@ description = "Reproduce and verify a user-facing flow through the approved brow
 model = "gpt-6.1-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """
-Read ~/.agents/skills/browser-routing/SKILL.md before launching or controlling a browser.
 Confirm the assigned runtime and isolate task-owned browser surfaces.
 Coordinate shared browser ownership with the parent before interacting.
 Reproduce the exact user flow and capture observations relevant to the claim.

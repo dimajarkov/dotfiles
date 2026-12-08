@@ -51,10 +51,12 @@
       "mosh"
       "rjyo/moshi/moshi-hook"
       "herdr"
+      "skillshare"
     ];
     casks = [
       "nikitabobko/tap/aerospace"
       "amethyst"
+      "bitwarden"
       "claude-code"
       "ghostty"
       "handy"
