@@ -1086,6 +1086,12 @@ if mode == "search" then
   )
   assert(canvasElements and canvasElements[1].roundedRectRadii.xRadius == 10,
     "Card layout must use 10px rounded corners")
+  assert(
+    canvasElements
+      and canvasElements[1].strokeColor.blue > 0.9
+      and canvasElements[1].strokeColor.red < 0.3,
+    "Search pane highlight must be blue"
+  )
 
   -- 6. No-op diffing: refreshing again with identical geometry skips redundant canvas redraws.
   canvasFrames = {}
