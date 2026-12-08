@@ -313,7 +313,7 @@
                   "id": "tabs",
                   "type": "block",
                   "content": {
-                    "mod": "sheet-tabs"
+                    "mod": "sheet-tabs-clean"
                   },
                   "size": {
                     "weight": 1
@@ -516,10 +516,12 @@
             },
             {
               "id": "work-bottom",
-              "type": "row",
-              "children": [],
+              "type": "block",
+              "content": {
+                "mod": "space-status"
+              },
               "size": {
-                "px": 8
+                "px": 28
               }
             }
           ],

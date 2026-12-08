@@ -626,6 +626,14 @@ in {
     source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/agent-usage";
     force = true;
   };
+  home.file.".config/herdr-app/mods/sheet-tabs-clean" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/sheet-tabs-clean";
+    force = true;
+  };
+  home.file.".config/herdr-app/mods/space-status" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/space-status";
+    force = true;
+  };
   home.file.".config/hunk/config.toml".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/hunk/config.toml";
   home.file."AGENTS.md".source =
