@@ -638,9 +638,10 @@ def plan(
             "display_controller",
             "clock",
             "date",
-            "battery",
+            "status_gap",
             "ram",
             "cpu",
+            "battery",
         )
         if name in existing
     )
@@ -674,9 +675,10 @@ def plan_all(states, existing, aliases=None, widths=None):
             "display_controller",
             "clock",
             "date",
-            "battery",
+            "status_gap",
             "ram",
             "cpu",
+            "battery",
         )
         if name in existing
     )

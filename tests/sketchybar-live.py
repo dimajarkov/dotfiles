@@ -41,7 +41,7 @@ def check():
     displays = {d["arrangement-id"]: d for d in query("displays")}
     panels = {"display-" + str(d["arrangement"]): d for d in safe}
     names = set(bar["items"])
-    assert {"cpu", "ram", "battery", "date", "clock", "datetime"} <= names
+    assert {"cpu", "ram", "metrics", "battery", "date", "clock", "datetime"} <= names
     assert "volume" not in names
     args, icons = controller.plan_all(states, names)
     wanted = {args[i + 1] for i, value in enumerate(args) if value == "--set"}
@@ -52,8 +52,8 @@ def check():
         item = query(name)
         if item["geometry"]["drawing"] == "off":
             continue
-        # The date/time bracket intentionally surrounds two item rectangles.
-        if name == "datetime":
+        # Status brackets intentionally surround their member item rectangles.
+        if name in {"datetime", "metrics"}:
             continue
         # Popup actions are not inline rectangles, regardless of their namespace.
         if item["geometry"]["position"] == "popup" or name.startswith(

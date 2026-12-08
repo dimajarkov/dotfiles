@@ -636,6 +636,8 @@ in {
   };
   home.file.".config/hunk/config.toml".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/hunk/config.toml";
+  home.file.".config/skillshare/config.yaml".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/skillshare/config.yaml";
   home.file."AGENTS.md".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/AGENTS.md";
   home.file.".agents/AGENTS.md".source =

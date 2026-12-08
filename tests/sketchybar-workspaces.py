@@ -1094,7 +1094,7 @@ class MembershipTests(unittest.TestCase):
                 w.item_id("app", "2", "org.test.App"),
             ],
         )
-        self.assertEqual(order[-5:], ["clock", "date", "battery", "ram", "cpu"])
+        self.assertEqual(order[-5:], ["clock", "date", "ram", "cpu", "battery"])
         self.assertNotIn("unrelated", removals)
 
     def test_unavailable_preserves_membership_then_recovers(self):

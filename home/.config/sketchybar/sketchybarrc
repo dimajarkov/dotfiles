@@ -53,30 +53,56 @@ sketchybar --add item workspace_selection left \
   script="/bin/bash \"$PLUGIN_DIR/display.sh\"" \
   --subscribe display_controller display_change system_woke
 
-# Fixed widths total 396pt + 40pt item padding + 16pt safety gutter.
+# Fixed widths total 372pt (within the 396pt + 40pt padding + 16pt gutter budget).
 # All status items repeat on every panel; display.py validates the safe budget.
 sketchybar --add item clock right \
-  --set clock width=60 icon.drawing=off label.padding_left=8 label.padding_right=8 \
+  --set clock width=76 icon.drawing=off \
+  label.align=center label.padding_left=8 label.padding_right=8 \
   label.color="$TEXT" label.font="SF Pro:Semibold:11.0" \
+  padding_left=0 padding_right=0 \
+  background.drawing=on background.height=24 background.corner_radius=0 \
+  background.color=0x663d3d3d background.border_width=1 background.border_color="$SURFACE" \
+  background.padding_left=0 background.padding_right=0 \
   update_freq=30 script="/bin/bash \"$PLUGIN_DIR/status.sh\"" \
   click_script="/usr/bin/open -a Calendar" \
   --subscribe clock system_woke \
   --add item date right \
-  --set date width=100 icon.drawing=off label.padding_left=6 label.padding_right=6 label.font="SF Pro:Regular:11.0" update_freq=60 \
-  script="/bin/bash \"$PLUGIN_DIR/status.sh\"" \
+  --set date width=80 icon.drawing=off \
+  label.align=center label.padding_left=8 label.padding_right=8 \
+  label.color="$MUTED" label.font="SF Pro:Regular:11.0" \
+  padding_left=0 padding_right=0 \
+  background.color=0x00000000 background.padding_left=0 background.padding_right=0 \
+  update_freq=60 script="/bin/bash \"$PLUGIN_DIR/status.sh\"" \
   click_script="/usr/bin/open -a Calendar" \
   --subscribe date system_woke \
-  --add item battery right \
-  --set battery width=84 icon.drawing=on icon.width=32 label.padding_left=4 label.padding_right=4 label.font="SF Pro:Semibold:11.0" \
-  update_freq=60 script="/bin/bash \"$PLUGIN_DIR/status.sh\"" \
-  --subscribe battery power_source_change system_woke \
+  --add item status_gap right \
+  --set status_gap width=8 icon.drawing=off label.drawing=off background.drawing=off \
+  padding_left=0 padding_right=0 background.padding_left=0 background.padding_right=0 \
   --add item ram right \
-  --set ram width=76 icon=RAM icon.font="SF Pro:Regular:10.0" icon.color="$MUTED" icon.width=32 label=-- \
+  --set ram width=68 icon=RAM icon.font="SF Pro:Regular:10.0" icon.color="$MUTED" \
+  icon.padding_left=4 icon.padding_right=4 label=-- label.padding_left=0 label.padding_right=8 \
+  padding_left=0 padding_right=0 \
+  background.color=0x00000000 background.padding_left=0 background.padding_right=0 \
   --add item cpu right \
-  --set cpu width=76 icon=CPU icon.font="SF Pro:Regular:10.0" icon.color="$MUTED" icon.width=32 label=-- \
+  --set cpu width=68 icon=CPU icon.font="SF Pro:Regular:10.0" icon.color="$MUTED" \
+  icon.padding_left=8 icon.padding_right=4 label=-- label.padding_left=0 label.padding_right=4 \
+  padding_left=0 padding_right=0 \
+  background.color=0x00000000 background.padding_left=0 background.padding_right=0 \
   update_freq=15 script="python3 \"$PLUGIN_DIR/metrics.py\"" \
   --subscribe cpu system_woke \
+  --add item battery right \
+  --set battery width=72 icon.drawing=on icon.padding_left=8 icon.padding_right=4 \
+  label.padding_left=0 label.padding_right=8 label.font="SF Pro:Semibold:11.0" \
+  padding_left=0 padding_right=0 background.padding_left=0 background.padding_right=0 \
+  update_freq=60 script="/bin/bash \"$PLUGIN_DIR/status.sh\"" \
+  --subscribe battery power_source_change system_woke \
   --add bracket datetime date clock \
-  --set datetime background.color=0x66303030 background.corner_radius=0
+  --set datetime background.drawing=on background.height=24 background.corner_radius=0 \
+  background.border_width=1 background.border_color="$SURFACE" background.color=0x552e2e2e \
+  background.padding_left=0 background.padding_right=0 \
+  --add bracket metrics cpu ram \
+  --set metrics background.drawing=on background.height=24 background.corner_radius=0 \
+  background.border_width=1 background.border_color="$SURFACE" background.color=0x552e2e2e \
+  background.padding_left=0 background.padding_right=0
 
 sketchybar --update

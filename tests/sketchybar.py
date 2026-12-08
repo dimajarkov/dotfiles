@@ -109,16 +109,19 @@ class Plugins(unittest.TestCase):
         self.assertNotIn("volume", config)
         self.assertNotIn("volume", (CONFIG / "plugins/status.sh").read_text())
         for name, width in (
-            ("clock", 60),
-            ("date", 100),
-            ("battery", 84),
-            ("ram", 76),
-            ("cpu", 76),
+            ("clock", 76),
+            ("date", 80),
+            ("battery", 72),
+            ("ram", 68),
+            ("cpu", 68),
         ):
             self.assertIn(f"--set {name} width={width}", config)
         self.assertEqual(config.count('click_script="/usr/bin/open -a Calendar"'), 2)
         self.assertIn("--add bracket datetime date clock", config)
-        self.assertIn("icon.drawing=on", config.split("--set battery", 1)[1])
+        self.assertIn("--add bracket metrics cpu ram", config)
+        battery_config = config.split("--set battery", 1)[1].split("--add bracket datetime", 1)[0]
+        self.assertIn("icon.drawing=on", battery_config)
+        self.assertNotIn("icon.width=", battery_config)
         self.assertIn("update_freq=15", config)
 
     def test_shell_syntax(self):
@@ -128,7 +131,7 @@ class Plugins(unittest.TestCase):
 
     def test_clock(self):
         calls = self.run_plugin(NAME="clock")
-        self.assertRegex(calls[0][-1], r"^label=\d{2}:\d{2}$")
+        self.assertRegex(calls[0][-1], r"^label=(?:1[0-2]|[1-9]):\d{2} [AP]M$")
 
     def test_date(self):
         calls = self.run_plugin(NAME="date")

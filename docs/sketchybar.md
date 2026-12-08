@@ -44,7 +44,8 @@ No custom helpers are compiled.
   Workspace navigation uses direct selection instead of cycling arrows or scroll gestures.
   Terminals (including WezTerm and Herdr) share a generic terminal shape; ChatGPT uses the OpenAI logo.
   Other apps use the pinned app-name map with a neutral default logo. Missing map/font files degrade to a generic Hack Nerd Font window glyph, never raw ligature text or native app images.
-- System Settings, CPU/RAM percentages, battery icon and percentage, and coordinated date/time controls repeat on every bar.
+- System Settings, grouped CPU/RAM percentages, inline battery icon and percentage, and grouped date/time controls repeat on every bar.
+  Both `metrics` (CPU/RAM) and `datetime` (date/clock) use the same sharp-cornered bordered graphite component styling as workspace groups.
   Audio controls are omitted.
   Status controls have fixed widths to bound the right-side footprint and retain the Calendar actions.
   Both CPU and RAM percentages show usage, not availability.
@@ -58,7 +59,7 @@ No custom helpers are compiled.
   Missing or unrecognized pressure leaves a valid RAM reading neutral; unavailable usage shows neutral `--`, clearing any previous warning color.
   Logical compressed pages are not counted again, and inactive/cache pages are not added to this measure.
   Unavailable telemetry shows `--` rather than a misleading zero.
-  Charging adds a bolt alongside the battery icon; date/time show weekday, day, month and a 24-hour clock.
+  Charging adds a bolt alongside the battery icon with the percentage immediately to its right; date/time show weekday, day, month and a 12-hour clock with AM/PM.
 - The center notch is empty. Native `NSScreen.auxiliaryTopLeftArea`/`auxiliaryTopRightArea` determine its protected edges; non-notched panels reserve the center split.
   Workspace widths are bounded by the usable left area, with a safety gutter, fixed-size inline slots and explicit inter-group spacers.
   Left-side budgets are computed independently for each panel. Native panels too narrow for the bounded status controls are excluded rather than allowing overlap.
