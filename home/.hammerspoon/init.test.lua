@@ -10,6 +10,7 @@ local initPath = assert(arg[2])
 local legacyInitPath = arg[3]
 local buttonPresses = 0
 local selectedMenuItems = {}
+local disabledMenuItems = {}
 local timers = {}
 local keyActions = {}
 local postedEvents = {}
@@ -26,7 +27,16 @@ local applicationUnhidden = false
 local applicationActivated = false
 local button
 local keyTapCallback
-local mouseTapCallback
+local mouseTapCallbacks = {}
+local function mouseTapCallback(event)
+  local result = false
+  for _, cb in ipairs(mouseTapCallbacks) do
+    if cb(event) then
+      result = true
+    end
+  end
+  return result
+end
 local hoveredQueries = 0
 local frontmostBundleID = "company.thebrowser.Browser"
 local frontmostPid = 41
@@ -84,10 +94,16 @@ local app = {
     return window
   end,
   selectMenuItem = function(_, path)
+    local key = table.concat(path, ">")
+    if disabledMenuItems[key] then
+      return false
+    end
     selectedMenuItems[#selectedMenuItems + 1] = path
+    return true
   end,
 }
 
+local mockAxAppElement = nil
 local hs = {
   configdir = "/test/hammerspoon",
   autoLaunch = function() end,
@@ -105,6 +121,9 @@ local hs = {
     end,
   },
   axuielement = {
+    applicationElement = function()
+      return mockAxAppElement
+    end,
     systemElementAtPosition = function()
       hoveredQueries = hoveredQueries + 1
       return button
@@ -166,7 +185,7 @@ local hs = {
       if events and events[1] == "keyDown" then
         keyTapCallback = callback
       elseif events and (events[1] == "leftMouseUp" or events[1] == "leftMouseDown") then
-        mouseTapCallback = callback
+        mouseTapCallbacks[#mouseTapCallbacks + 1] = callback
       end
       return {
         start = function(self)
@@ -829,8 +848,217 @@ if mode == "orca" then
   timers[#timers]:fire()
   assert(#postedEvents == 0, "Timeout after switching away from Orca must not replay Tab")
 
-  -- Non-Orca / non-Arc apps do not intercept Tab.
+  -- Non-Orca / non-Arc / non-Search apps do not intercept Tab.
   assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == false)
+  return
+end
+
+if mode == "search" then
+  frontmostBundleID = "com.officecommun.search"
+  frontmostPid = 88
+
+  local function assertSearchMenu(followupKey, flags, expectedMenu)
+    selectedMenuItems = {}
+    keyActions = {}
+    postedEvents = {}
+    local leaderConsumed = keyTapCallback(keyEvent(hs.keycodes.map.tab))
+    local followupConsumed = keyTapCallback(keyEvent(hs.keycodes.map[followupKey], flags))
+    assert(leaderConsumed == true, "Tab leader was not consumed for Search " .. followupKey)
+    assert(followupConsumed == true, "Followup was not consumed for Search " .. followupKey)
+    assert(#selectedMenuItems == 1, "Expected one menu selection for Search " .. followupKey .. ", got " .. #selectedMenuItems)
+    assert(selectedMenuItems[1][1] == expectedMenu[1] and selectedMenuItems[1][2] == expectedMenu[2],
+      "Unexpected menu for Search " .. followupKey .. ": " .. table.concat(selectedMenuItems[1], " > "))
+    assert(#keyActions == 0, "Unexpected keyStroke for Search menu action " .. followupKey)
+  end
+
+  local function assertSearchChord(followupKey, flags, expectedMods, expectedKey)
+    selectedMenuItems = {}
+    keyActions = {}
+    postedEvents = {}
+    local leaderConsumed = keyTapCallback(keyEvent(hs.keycodes.map.tab))
+    local followupConsumed = keyTapCallback(keyEvent(hs.keycodes.map[followupKey], flags))
+    assert(leaderConsumed == true, "Tab leader was not consumed for Search " .. followupKey)
+    assert(followupConsumed == true, "Followup was not consumed for Search " .. followupKey)
+    assert(#keyActions == 1, "Expected one keyStroke for Search " .. followupKey .. ", got " .. #keyActions)
+    assert(keyActions[1].key == expectedKey, "Expected key " .. expectedKey .. ", got " .. tostring(keyActions[1].key))
+    assert(
+      table.concat(keyActions[1].modifiers, "+") == table.concat(expectedMods, "+"),
+      "Expected modifiers " .. table.concat(expectedMods, "+") .. ", got " .. table.concat(keyActions[1].modifiers, "+")
+    )
+  end
+
+  -- Split actions (h, v, - all open Search's side-by-side Split View).
+  assertSearchMenu("h", nil, { "Tabs", "Split Current Page" })
+  assertSearchMenu("v", nil, { "Tabs", "Split Current Page" })
+  assertSearchMenu("-", nil, { "Tabs", "Split Current Page" })
+  assertSearchMenu("f", nil, { "Tabs", "Separate Split Tabs" })
+
+  -- Directional navigation: l/; focus left/right split panes; j/k move next/prev tab.
+  assertSearchMenu("l", nil, { "Tabs", "Focus Left Page" })
+  assertSearchMenu("left", nil, { "Tabs", "Focus Left Page" })
+  assertSearchMenu(";", nil, { "Tabs", "Focus Right Page" })
+  assertSearchMenu("right", nil, { "Tabs", "Focus Right Page" })
+  assertSearchMenu("j", nil, { "Tabs", "Next Tab" })
+  assertSearchMenu("down", nil, { "Tabs", "Next Tab" })
+  assertSearchMenu("k", nil, { "Tabs", "Previous Tab" })
+  assertSearchMenu("up", nil, { "Tabs", "Previous Tab" })
+
+  -- Tab, sidebar, close, and app bindings matching Herdr.
+  assertSearchChord("q", nil, { "cmd" }, "q")
+  assertSearchChord("b", nil, { "cmd" }, "s")
+  assertSearchChord("c", nil, { "cmd" }, "t")
+  assertSearchMenu("p", nil, { "Tabs", "Previous Tab" })
+  assertSearchMenu("n", nil, { "Tabs", "Next Tab" })
+  for digit = 1, 9 do
+    assertSearchChord(tostring(digit), nil, { "cmd" }, tostring(digit))
+  end
+  assertSearchChord("x", nil, { "cmd" }, "w")
+  assertSearchChord("s", nil, { "cmd" }, ",")
+
+  -- Shifted Tab-prefix bindings.
+  assertSearchChord("n", { shift = true }, { "cmd" }, "n")
+  assertSearchChord("d", { shift = true }, { "cmd", "shift" }, "w")
+  assertSearchMenu("t", { shift = true }, { "Tabs", "Rename Tab" })
+  assertSearchMenu("p", { shift = true }, { "Tabs", "Rename Tab" })
+
+  -- Tab Shift+X closes both pages when in Split View, and falls back to Cmd+W otherwise.
+  disabledMenuItems = {}
+  assertSearchMenu("x", { shift = true }, { "Tabs", "Close Both Pages" })
+  disabledMenuItems = { ["Tabs>Close Both Pages"] = true }
+  assertSearchChord("x", { shift = true }, { "cmd" }, "w")
+  disabledMenuItems = {}
+
+  -- Tab Tab replays a literal Tab; Tab Escape cancels; unbound keys replay Tab + key.
+  postedEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(#postedEvents == 2 and postedEvents[1].key == "tab" and postedEvents[2].key == "tab")
+
+  postedEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.escape)) == true)
+  assert(#postedEvents == 0, "Tab Escape must not replay Tab")
+
+  postedEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.a)) == true)
+  assert(#postedEvents == 3 and postedEvents[1].key == "tab" and postedEvents[3].keyCode == hs.keycodes.map.a)
+
+  -- Timeout replays Tab if Search stays frontmost.
+  postedEvents = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  timers[#timers]:fire()
+  assert(#postedEvents == 2 and postedEvents[1].key == "tab")
+
+  -- Search active-pane / active-window highlight tests:
+  -- 1. Focused element inside a split pane AXGroup -> highlights exact pane frame.
+  local hostingView = element({
+    AXRole = "AXGroup",
+    AXSubrole = "AXHostingView",
+    AXFrame = { x = 0, y = 0, w = 1200, h = 800 },
+  })
+  local rightPane = element({
+    AXRole = "AXGroup",
+    AXSubrole = "",
+    AXFrame = { x = 602, y = 0, w = 598, h = 800 },
+  }, hostingView)
+  local webArea = element({
+    AXRole = "AXWebArea",
+    AXSubrole = "",
+    AXFrame = { x = 602, y = 0, w = 598, h = 1200 },
+  }, rightPane)
+  mockAxAppElement = element({ AXFocusedUIElement = webArea })
+  canvasFrames = {}
+  canvasVisible = false
+  assert(_G.searchNavigation.refreshHighlight() == true)
+  assert(canvasVisible == true)
+  assert(
+    canvasFrames[#canvasFrames].x == 602
+      and canvasFrames[#canvasFrames].w == 598
+      and canvasFrames[#canvasFrames].h == 800,
+    "Expected AX pane highlight (602, 598x800)"
+  )
+
+  -- 2. Fallback to session.json split layout when AX focus is not inside a pane.
+  mockAxAppElement = nil
+  _G.searchNavigation.readSession = function()
+    return {
+      active = 0,
+      splits = {
+        { sizes = { 0.4, 0.6 }, focused = 1, axis = "horizontal", tabs = { 0, 1 } },
+      },
+    }
+  end
+  canvasFrames = {}
+  assert(_G.searchNavigation.refreshHighlight() == true)
+  assert(
+    canvasFrames[#canvasFrames].x == 480 and canvasFrames[#canvasFrames].w == 720,
+    "Expected session.json split highlight (480, 720w)"
+  )
+
+  -- 3. Fallback to full window frame when not in a split.
+  _G.searchNavigation.readSession = function()
+    return { active = 0, splits = {} }
+  end
+  canvasFrames = {}
+  assert(_G.searchNavigation.refreshHighlight() == true)
+  assert(
+    canvasFrames[#canvasFrames].x == 0
+      and canvasFrames[#canvasFrames].y == 0
+      and canvasFrames[#canvasFrames].w == 1200
+      and canvasFrames[#canvasFrames].h == 800,
+    "Expected full-window highlight fallback"
+  )
+
+  -- 4. Tab+e enters Search sidebar focus mode, highlights sidebar, and cycles tabs with j/k.
+  mockAxAppElement = element({ AXFocusedUIElement = webArea })
+  selectedMenuItems = {}
+  canvasFrames = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.e)) == true)
+  assert(_G.searchNavigation.isSidebarMode() == true, "Tab+e must enter Search sidebar mode")
+  assert(#selectedMenuItems == 1 and selectedMenuItems[1][1] == "View" and selectedMenuItems[1][2] == "Show Sidebar")
+  assert(canvasFrames[#canvasFrames].x == 0 and canvasFrames[#canvasFrames].w == 300,
+    "Sidebar mode must highlight the sidebar strip (x=0, w=300)")
+
+  -- j/down and k/up cycle tabs while staying in sidebar mode.
+  selectedMenuItems = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.j)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.down)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.k)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.up)) == true)
+  assert(_G.searchNavigation.isSidebarMode() == true, "j/k must keep Search in sidebar mode")
+  assert(#selectedMenuItems == 4)
+  assert(selectedMenuItems[1][2] == "Next Tab" and selectedMenuItems[2][2] == "Next Tab")
+  assert(selectedMenuItems[3][2] == "Previous Tab" and selectedMenuItems[4][2] == "Previous Tab")
+
+  -- Return exits sidebar mode and restores pane highlight.
+  canvasFrames = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["return"])) == true)
+  assert(_G.searchNavigation.isSidebarMode() == false, "Return must exit sidebar mode")
+  assert(canvasFrames[#canvasFrames].x == 602 and canvasFrames[#canvasFrames].w == 598)
+
+  -- Tab inside sidebar mode exits sidebar mode and immediately enters prefix mode.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.e)) == true)
+  assert(_G.searchNavigation.isSidebarMode() == true)
+  selectedMenuItems = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(_G.searchNavigation.isSidebarMode() == false)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.h)) == true)
+  assert(#selectedMenuItems == 1 and selectedMenuItems[1][2] == "Split Current Page")
+
+  -- Unbound key inside sidebar mode exits sidebar mode and passes through.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.e)) == true)
+  assert(_G.searchNavigation.isSidebarMode() == true)
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.a)) == false)
+  assert(_G.searchNavigation.isSidebarMode() == false)
+
+  -- 5. Switching away from Search hides the highlight.
+  frontmostBundleID = "com.apple.Terminal"
+  assert(_G.searchNavigation.refreshHighlight() == false)
+  assert(canvasVisible == false)
   return
 end
 

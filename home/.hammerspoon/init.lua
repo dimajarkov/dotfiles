@@ -5,9 +5,9 @@ hs.autoLaunch(true)
 local hammerspoonConfig = {}
 _G.hammerspoonConfig = hammerspoonConfig
 
--- Leader-key navigation for Arc (\) and Orca (Tab, migrated from Herdr).
+-- Leader-key navigation for Arc (\), Orca (Tab), and Search (Tab, migrated from Herdr).
 -- The leader is consumed only for matching app actions; a lone leader is
--- replayed after the timeout (or immediately via Tab Tab in Orca) so normal
+-- replayed after the timeout (or immediately via Tab Tab in Orca/Search) so normal
 -- text entry and terminal completion remain possible.
 local arcNavigation = _G.arcNavigation or {}
 _G.arcNavigation = arcNavigation
@@ -32,6 +32,7 @@ end
 
 local ARC_BUNDLE_ID = "company.thebrowser.Browser"
 local ORCA_BUNDLE_ID = "com.stablyai.orca"
+local SEARCH_BUNDLE_ID = "com.officecommun.search"
 local PREFIX_TIMEOUT = 1.25
 local REPLAY_MARKER = 0x56494D
 local EVENT_SOURCE_USER_DATA = hs.eventtap.event.properties.eventSourceUserData
@@ -2041,7 +2042,460 @@ addKeyBinding(orcaShiftBindings, "/", function(app)
   app:selectMenuItem({ "Help", "Explore Orca" })
 end)
 
-local function beginPrefix(app, key)
+-- Search active-pane / active-window highlight overlay (matching Orca's border style).
+local searchNavigation = _G.searchNavigation or {}
+_G.searchNavigation = searchNavigation
+
+local SEARCH_SESSION_PATH = (os.getenv("HOME") or "")
+  .. "/Library/Application Support/Search/session.json"
+local SEARCH_BORDER_WIDTH = ORCA_BORDER_WIDTH
+local SEARCH_HIGHLIGHT_COLOR = ORCA_HIGHLIGHT_COLOR
+local SEARCH_SIDEBAR_HIGHLIGHT_COLOR = ORCA_RESIZE_HIGHLIGHT_COLOR
+local SEARCH_DEFAULT_SIDEBAR_WIDTH = 300
+local SEARCH_POLL_INTERVAL = 0.25
+
+local searchSidebarMode = false
+local searchSidebarPid = nil
+
+local function cleanupSearchResources()
+  if searchNavigation.settleTimers then
+    for _, timer in ipairs(searchNavigation.settleTimers) do
+      timer:stop()
+    end
+    searchNavigation.settleTimers = nil
+  end
+  if searchNavigation.pollTimer then
+    searchNavigation.pollTimer:stop()
+    searchNavigation.pollTimer = nil
+  end
+  if searchNavigation.appWatcher then
+    searchNavigation.appWatcher:stop()
+    searchNavigation.appWatcher = nil
+  end
+  if searchNavigation.windowFilter then
+    searchNavigation.windowFilter:unsubscribeAll()
+    searchNavigation.windowFilter = nil
+  end
+  if searchNavigation.mouseTap then
+    searchNavigation.mouseTap:stop()
+    searchNavigation.mouseTap = nil
+  end
+  if searchNavigation.canvas then
+    pcall(function()
+      searchNavigation.canvas:delete()
+    end)
+    searchNavigation.canvas = nil
+  end
+end
+
+cleanupSearchResources()
+
+local function hideSearchHighlight()
+  if searchNavigation.canvas then
+    pcall(function()
+      searchNavigation.canvas:hide()
+    end)
+  end
+end
+
+local function showSearchHighlight(rect)
+  if not hs.canvas or not hs.canvas.new or not rect then
+    return
+  end
+
+  local frame = {
+    x = math.floor(rect.x + 0.5),
+    y = math.floor(rect.y + 0.5),
+    w = math.max(4, math.floor(rect.w + 0.5)),
+    h = math.max(4, math.floor(rect.h + 0.5)),
+  }
+
+  local canvas = searchNavigation.canvas
+  if not canvas then
+    canvas = hs.canvas.new(frame)
+    if canvas.level and hs.canvas.windowLevels and hs.canvas.windowLevels.floating then
+      canvas:level(hs.canvas.windowLevels.floating)
+    end
+    if canvas.behavior and hs.canvas.windowBehaviors and hs.canvas.windowBehaviors.canJoinAllSpaces then
+      canvas:behavior(hs.canvas.windowBehaviors.canJoinAllSpaces)
+    end
+    if canvas.clickActivating then
+      canvas:clickActivating(false)
+    end
+    searchNavigation.canvas = canvas
+  else
+    canvas:frame(frame)
+  end
+
+  local borderWidth = searchSidebarMode and ORCA_RESIZE_BORDER_WIDTH or SEARCH_BORDER_WIDTH
+  local strokeColor = searchSidebarMode and SEARCH_SIDEBAR_HIGHLIGHT_COLOR or SEARCH_HIGHLIGHT_COLOR
+  local inset = borderWidth * 0.5
+  canvas:replaceElements({
+    {
+      type = "rectangle",
+      action = "stroke",
+      strokeColor = strokeColor,
+      strokeWidth = borderWidth,
+      roundedRectRadii = { xRadius = 6, yRadius = 6 },
+      frame = {
+        x = inset,
+        y = inset,
+        w = math.max(1, frame.w - borderWidth),
+        h = math.max(1, frame.h - borderWidth),
+      },
+    },
+  })
+  canvas:show()
+end
+
+local function readSearchSession()
+  if not hs.json or not hs.json.decode then
+    return nil
+  end
+  local file = io.open(SEARCH_SESSION_PATH, "r")
+  if not file then
+    return nil
+  end
+  local contents = file:read("*a")
+  file:close()
+  if not contents or contents == "" then
+    return nil
+  end
+  local ok, decoded = pcall(hs.json.decode, contents)
+  if ok and type(decoded) == "table" then
+    return decoded
+  end
+  return nil
+end
+
+local function resolveSearchPaneFromAX(app, winFrame)
+  if not hs.axuielement or not hs.axuielement.applicationElement then
+    return nil
+  end
+  local okApp, axApp = pcall(hs.axuielement.applicationElement, app)
+  if not okApp or not axApp then
+    return nil
+  end
+  local focused = axAttribute(axApp, "AXFocusedUIElement")
+  if not focused then
+    return nil
+  end
+
+  local cur = focused
+  local steps = 0
+  while cur and steps < 24 do
+    local role = axAttribute(cur, "AXRole")
+    local subrole = axAttribute(cur, "AXSubrole")
+    local parent = axAttribute(cur, "AXParent")
+    if role == "AXGroup" and subrole ~= "AXHostingView" and parent then
+      local parentRole = axAttribute(parent, "AXRole")
+      local parentSubrole = axAttribute(parent, "AXSubrole")
+      if parentRole == "AXGroup" and parentSubrole == "AXHostingView" then
+        local frame = axAttribute(cur, "AXFrame")
+        if
+          frame
+          and frame.w
+          and frame.h
+          and frame.w >= 120
+          and frame.h >= winFrame.h * 0.5
+        then
+          return { x = frame.x, y = frame.y, w = frame.w, h = frame.h }
+        end
+      end
+    end
+    cur = parent
+    steps = steps + 1
+  end
+  return nil
+end
+
+local function resolveSearchPaneFromSession(winFrame)
+  local session = searchNavigation.readSession and searchNavigation.readSession() or readSearchSession()
+  if not session or type(session.splits) ~= "table" or session.active == nil then
+    return nil
+  end
+  local activeTab = session.active
+  for _, split in ipairs(session.splits) do
+    if type(split.tabs) == "table" and type(split.sizes) == "table" and #split.tabs == #split.sizes and #split.tabs >= 2 then
+      local containsActive = false
+      local focusedIdx = nil
+      for idx, tabIdx in ipairs(split.tabs) do
+        if tabIdx == activeTab then
+          containsActive = true
+        end
+        if tabIdx == split.focused then
+          focusedIdx = idx
+        end
+      end
+      if containsActive and focusedIdx then
+        local total = 0
+        for _, size in ipairs(split.sizes) do
+          total = total + (tonumber(size) or 0)
+        end
+        if total > 0 then
+          local offset = 0
+          for idx = 1, focusedIdx - 1 do
+            offset = offset + ((tonumber(split.sizes[idx]) or 0) / total)
+          end
+          local ratio = (tonumber(split.sizes[focusedIdx]) or 0) / total
+          if split.axis == "vertical" then
+            return {
+              x = winFrame.x,
+              y = winFrame.y + winFrame.h * offset,
+              w = winFrame.w,
+              h = winFrame.h * ratio,
+            }
+          end
+          return {
+            x = winFrame.x + winFrame.w * offset,
+            y = winFrame.y,
+            w = winFrame.w * ratio,
+            h = winFrame.h,
+          }
+        end
+      end
+    end
+  end
+  return nil
+end
+
+local function resolveSearchSidebarRect(app, winFrame)
+  local sidebarWidth = SEARCH_DEFAULT_SIDEBAR_WIDTH
+  local axRect = resolveSearchPaneFromAX(app, winFrame)
+  if axRect and axRect.x > winFrame.x + 80 and (axRect.x - winFrame.x) <= math.min(600, winFrame.w * 0.5) then
+    sidebarWidth = axRect.x - winFrame.x
+  end
+  return {
+    x = winFrame.x,
+    y = winFrame.y,
+    w = math.min(sidebarWidth, winFrame.w),
+    h = winFrame.h,
+  }
+end
+
+local function resolveSearchHighlightRect(app)
+  if not app or app:bundleID() ~= SEARCH_BUNDLE_ID then
+    return nil
+  end
+  local win = app:focusedWindow() or app:mainWindow()
+  if not win or (win.isMinimized and win:isMinimized()) then
+    return nil
+  end
+  local winFrame = win:frame()
+  if not winFrame or winFrame.w < 100 or winFrame.h < 100 then
+    return nil
+  end
+
+  if searchSidebarMode then
+    return resolveSearchSidebarRect(app, winFrame)
+  end
+
+  local axRect = resolveSearchPaneFromAX(app, winFrame)
+  if axRect then
+    return axRect
+  end
+
+  local sessionRect = resolveSearchPaneFromSession(winFrame)
+  if sessionRect then
+    return sessionRect
+  end
+
+  return { x = winFrame.x, y = winFrame.y, w = winFrame.w, h = winFrame.h }
+end
+
+local function refreshSearchHighlight(appOverride)
+  local app = appOverride or (hs.application and hs.application.frontmostApplication and hs.application.frontmostApplication())
+  if not app or app:bundleID() ~= SEARCH_BUNDLE_ID then
+    hideSearchHighlight()
+    return false
+  end
+  local rect = resolveSearchHighlightRect(app)
+  if not rect then
+    hideSearchHighlight()
+    return false
+  end
+  showSearchHighlight(rect)
+  return true
+end
+
+local function scheduleSearchSettleBurst()
+  if not hs.timer or not hs.timer.doAfter then
+    return
+  end
+  if searchNavigation.settleTimers then
+    for _, timer in ipairs(searchNavigation.settleTimers) do
+      timer:stop()
+    end
+  end
+  searchNavigation.settleTimers = {}
+  for _, delay in ipairs({ 0.04, 0.14, 0.30 }) do
+    local timer = hs.timer.doAfter(delay, function()
+      refreshSearchHighlight()
+    end)
+    searchNavigation.settleTimers[#searchNavigation.settleTimers + 1] = timer
+  end
+end
+
+local function stopSearchPoller()
+  if searchNavigation.pollTimer then
+    searchNavigation.pollTimer:stop()
+    searchNavigation.pollTimer = nil
+  end
+end
+
+local function startSearchPoller()
+  stopSearchPoller()
+  if not hs.timer or not hs.timer.doEvery then
+    return
+  end
+  searchNavigation.pollTimer = hs.timer.doEvery(SEARCH_POLL_INTERVAL, function()
+    local app = hs.application and hs.application.frontmostApplication and hs.application.frontmostApplication()
+    if not app or app:bundleID() ~= SEARCH_BUNDLE_ID then
+      stopSearchPoller()
+      hideSearchHighlight()
+      return
+    end
+    refreshSearchHighlight(app)
+  end)
+end
+
+searchNavigation.readSession = readSearchSession
+searchNavigation.refreshHighlight = refreshSearchHighlight
+
+local function exitSearchSidebarMode(app)
+  if not searchSidebarMode then
+    return
+  end
+  searchSidebarMode = false
+  searchSidebarPid = nil
+  refreshSearchHighlight(app)
+end
+
+local function enterSearchSidebarMode(app)
+  if not app or app:bundleID() ~= SEARCH_BUNDLE_ID then
+    return
+  end
+  app:selectMenuItem({ "View", "Show Sidebar" })
+  searchSidebarMode = true
+  searchSidebarPid = app:pid()
+  refreshSearchHighlight(app)
+  scheduleSearchSettleBurst()
+end
+
+local beginPrefix
+local function handleSearchSidebarKey(app, keyCode, flags)
+  if isPlainKey(flags) then
+    if
+      (keycodes.j ~= nil and keyCode == keycodes.j)
+      or (keycodes.down ~= nil and keyCode == keycodes.down)
+    then
+      app:selectMenuItem({ "Tabs", "Next Tab" })
+      scheduleSearchSettleBurst()
+      return true
+    end
+    if
+      (keycodes.k ~= nil and keyCode == keycodes.k)
+      or (keycodes.up ~= nil and keyCode == keycodes.up)
+    then
+      app:selectMenuItem({ "Tabs", "Previous Tab" })
+      scheduleSearchSettleBurst()
+      return true
+    end
+    if
+      (keycodes.escape ~= nil and keyCode == keycodes.escape)
+      or (keycodes["return"] ~= nil and keyCode == keycodes["return"])
+      or (keycodes[";"] ~= nil and keyCode == keycodes[";"])
+      or (keycodes.right ~= nil and keyCode == keycodes.right)
+      or (keycodes.q ~= nil and keyCode == keycodes.q)
+    then
+      exitSearchSidebarMode(app)
+      return true
+    end
+    if keycodes.tab ~= nil and keyCode == keycodes.tab then
+      exitSearchSidebarMode(app)
+      beginPrefix(app, "tab")
+      return true
+    end
+  end
+
+  exitSearchSidebarMode(app)
+  return false
+end
+
+searchNavigation.isSidebarMode = function()
+  return searchSidebarMode
+end
+
+local function menuAction(menuPath, refreshesSearchHighlight)
+  return function(app)
+    if app then
+      app:selectMenuItem(menuPath)
+    end
+    if refreshesSearchHighlight then
+      scheduleSearchSettleBurst()
+    end
+  end
+end
+
+local function searchShortcutAction(modifiers, key)
+  return function()
+    sendShortcut(modifiers, key)
+    scheduleSearchSettleBurst()
+  end
+end
+
+-- Herdr Tab-prefix bindings translated to Search browser's native menus and shortcuts.
+-- Option (Alt) aliases are intentionally omitted because AeroSpace owns Alt globally.
+-- Search's Split View is side-by-side (up to 4 panes); j/k navigate tabs in the
+-- vertical sidebar (matching Arc) while l/; focus left/right split panes.
+local searchPlainBindings = {}
+local searchShiftBindings = {}
+
+addKeyBinding(searchPlainBindings, "q", shortcutAction({ "cmd" }, "q"))
+addKeyBinding(searchPlainBindings, "b", searchShortcutAction({ "cmd" }, "s"))
+addKeyBinding(searchPlainBindings, "e", function(app)
+  if searchSidebarMode then
+    exitSearchSidebarMode(app)
+  else
+    enterSearchSidebarMode(app)
+  end
+end)
+addKeyBinding(searchPlainBindings, "c", searchShortcutAction({ "cmd" }, "t"))
+addKeyBinding(searchPlainBindings, "p", menuAction({ "Tabs", "Previous Tab" }, true))
+addKeyBinding(searchPlainBindings, "n", menuAction({ "Tabs", "Next Tab" }, true))
+for digit = 1, 9 do
+  local digitKey = tostring(digit)
+  addKeyBinding(searchPlainBindings, digitKey, searchShortcutAction({ "cmd" }, digitKey))
+end
+addKeyBinding(searchPlainBindings, "l", menuAction({ "Tabs", "Focus Left Page" }, true))
+addKeyBinding(searchPlainBindings, "left", menuAction({ "Tabs", "Focus Left Page" }, true))
+addKeyBinding(searchPlainBindings, ";", menuAction({ "Tabs", "Focus Right Page" }, true))
+addKeyBinding(searchPlainBindings, "right", menuAction({ "Tabs", "Focus Right Page" }, true))
+addKeyBinding(searchPlainBindings, "j", menuAction({ "Tabs", "Next Tab" }, true))
+addKeyBinding(searchPlainBindings, "down", menuAction({ "Tabs", "Next Tab" }, true))
+addKeyBinding(searchPlainBindings, "k", menuAction({ "Tabs", "Previous Tab" }, true))
+addKeyBinding(searchPlainBindings, "up", menuAction({ "Tabs", "Previous Tab" }, true))
+addKeyBinding(searchPlainBindings, "h", menuAction({ "Tabs", "Split Current Page" }, true))
+addKeyBinding(searchPlainBindings, "v", menuAction({ "Tabs", "Split Current Page" }, true))
+addKeyBinding(searchPlainBindings, "-", menuAction({ "Tabs", "Split Current Page" }, true))
+addKeyBinding(searchPlainBindings, "f", menuAction({ "Tabs", "Separate Split Tabs" }, true))
+addKeyBinding(searchPlainBindings, "x", searchShortcutAction({ "cmd" }, "w"))
+addKeyBinding(searchPlainBindings, "s", shortcutAction({ "cmd" }, ","))
+
+addKeyBinding(searchShiftBindings, "n", searchShortcutAction({ "cmd" }, "n"))
+addKeyBinding(searchShiftBindings, "d", searchShortcutAction({ "cmd", "shift" }, "w"))
+addKeyBinding(searchShiftBindings, "t", menuAction({ "Tabs", "Rename Tab" }))
+addKeyBinding(searchShiftBindings, "p", menuAction({ "Tabs", "Rename Tab" }))
+addKeyBinding(searchShiftBindings, "x", function(app)
+  if app and app:selectMenuItem({ "Tabs", "Close Both Pages" }) then
+    scheduleSearchSettleBurst()
+    return
+  end
+  sendShortcut({ "cmd" }, "w")
+  scheduleSearchSettleBurst()
+end)
+
+beginPrefix = function(app, key)
   waitingForPrefix = true
   prefixApplicationPid = app:pid()
   prefixKey = key
@@ -2106,7 +2560,7 @@ local function handleArcPrefixFollowup(keyCode, flags, event)
   return true
 end
 
-local function handleOrcaPrefixFollowup(app, keyCode, flags, event)
+local function handleTabPrefixFollowup(app, keyCode, flags, event, plainBindings, shiftBindings)
   if isPlainKey(flags) then
     if keycodes.tab ~= nil and keyCode == keycodes.tab then
       clearPrefix(false)
@@ -2119,14 +2573,14 @@ local function handleOrcaPrefixFollowup(app, keyCode, flags, event)
       return true
     end
 
-    local action = orcaPlainBindings[keyCode]
+    local action = plainBindings[keyCode]
     if action then
       clearPrefix(false)
       action(app)
       return true
     end
   elseif isShiftOnlyKey(flags) then
-    local action = orcaShiftBindings[keyCode]
+    local action = shiftBindings[keyCode]
     if action then
       clearPrefix(false)
       action(app)
@@ -2136,6 +2590,14 @@ local function handleOrcaPrefixFollowup(app, keyCode, flags, event)
 
   replayPrefixAndEvent(event)
   return true
+end
+
+local function handleOrcaPrefixFollowup(app, keyCode, flags, event)
+  return handleTabPrefixFollowup(app, keyCode, flags, event, orcaPlainBindings, orcaShiftBindings)
+end
+
+local function handleSearchPrefixFollowup(app, keyCode, flags, event)
+  return handleTabPrefixFollowup(app, keyCode, flags, event, searchPlainBindings, searchShiftBindings)
 end
 
 local arcKeyTap = hs.eventtap.new(
@@ -2148,6 +2610,7 @@ local arcKeyTap = hs.eventtap.new(
     if hs.eventtap.isSecureInputEnabled() then
       clearPrefix(false)
       exitOrcaResizeMode()
+      exitSearchSidebarMode()
       return false
     end
 
@@ -2158,12 +2621,15 @@ local arcKeyTap = hs.eventtap.new(
     if orcaResizeMode and (not app or app:bundleID() ~= ORCA_BUNDLE_ID or app:pid() ~= orcaResizePid) then
       exitOrcaResizeMode()
     end
+    if searchSidebarMode and (not app or app:bundleID() ~= SEARCH_BUNDLE_ID or app:pid() ~= searchSidebarPid) then
+      exitSearchSidebarMode()
+    end
     if not app then
       return false
     end
 
     local bundleID = app:bundleID()
-    if bundleID ~= ARC_BUNDLE_ID and bundleID ~= ORCA_BUNDLE_ID then
+    if bundleID ~= ARC_BUNDLE_ID and bundleID ~= ORCA_BUNDLE_ID and bundleID ~= SEARCH_BUNDLE_ID then
       return false
     end
 
@@ -2173,11 +2639,22 @@ local arcKeyTap = hs.eventtap.new(
     if orcaResizeMode and bundleID == ORCA_BUNDLE_ID then
       return handleOrcaResizeKey(app, keyCode, flags)
     end
+    if searchSidebarMode and bundleID == SEARCH_BUNDLE_ID then
+      return handleSearchSidebarKey(app, keyCode, flags)
+    end
 
     if not waitingForPrefix then
       if bundleID == ARC_BUNDLE_ID then
         if keycodes["\\"] ~= nil and keyCode == keycodes["\\"] and isPlainKey(flags) then
           beginPrefix(app, "\\")
+          return true
+        end
+        return false
+      end
+
+      if bundleID == SEARCH_BUNDLE_ID then
+        if keycodes.tab ~= nil and keyCode == keycodes.tab and isPlainKey(flags) then
+          beginPrefix(app, "tab")
           return true
         end
         return false
@@ -2233,6 +2710,10 @@ local arcKeyTap = hs.eventtap.new(
 
     if bundleID == ARC_BUNDLE_ID then
       return handleArcPrefixFollowup(keyCode, flags, event)
+    end
+
+    if bundleID == SEARCH_BUNDLE_ID then
+      return handleSearchPrefixFollowup(app, keyCode, flags, event)
     end
 
     return handleOrcaPrefixFollowup(app, keyCode, flags, event)
@@ -2422,6 +2903,81 @@ do
   end
 end
 refreshOrcaHighlight()
+
+-- Keep the Search active-pane / active-window highlight synchronized with app focus,
+-- window geometry, mouse clicks, and pane focus changes.
+if hs.application and hs.application.watcher then
+  searchNavigation.appWatcher = hs.application.watcher.new(function(_, eventType, appObject)
+    if not appObject or appObject:bundleID() ~= SEARCH_BUNDLE_ID then
+      if eventType == hs.application.watcher.activated then
+        stopSearchPoller()
+        hideSearchHighlight()
+      end
+      return
+    end
+    if eventType == hs.application.watcher.activated then
+      startSearchPoller()
+      refreshSearchHighlight(appObject)
+      scheduleSearchSettleBurst()
+    elseif
+      eventType == hs.application.watcher.deactivated
+      or eventType == hs.application.watcher.hidden
+      or eventType == hs.application.watcher.terminated
+    then
+      exitSearchSidebarMode()
+      stopSearchPoller()
+      hideSearchHighlight()
+    end
+  end):start()
+end
+
+if hs.window and hs.window.filter then
+  local okFilter, wf = pcall(hs.window.filter.new, "Search")
+  if okFilter and wf then
+    wf:subscribe({
+      hs.window.filter.windowMoved,
+      hs.window.filter.windowFocused,
+      hs.window.filter.windowUnfocused,
+      hs.window.filter.windowMinimized,
+      hs.window.filter.windowUnminimized,
+    }, function()
+      refreshSearchHighlight()
+      scheduleSearchSettleBurst()
+    end)
+    searchNavigation.windowFilter = wf
+  end
+end
+
+if
+  hs.eventtap
+  and hs.eventtap.event
+  and hs.eventtap.event.types
+  and hs.eventtap.event.types.leftMouseUp
+then
+  searchNavigation.mouseTap = hs.eventtap.new(
+    { hs.eventtap.event.types.leftMouseUp },
+    function(event)
+      if event.getProperty and event:getProperty(EVENT_SOURCE_USER_DATA) == REPLAY_MARKER then
+        return false
+      end
+      local app = hs.application.frontmostApplication()
+      if not app or app:bundleID() ~= SEARCH_BUNDLE_ID then
+        return false
+      end
+      exitSearchSidebarMode(app)
+      scheduleSearchSettleBurst()
+      return false
+    end
+  ):start()
+end
+
+do
+  local initialFrontmost = hs.application and hs.application.frontmostApplication and hs.application.frontmostApplication()
+  if initialFrontmost and initialFrontmost:bundleID() == SEARCH_BUNDLE_ID then
+    startSearchPoller()
+  end
+end
+refreshSearchHighlight()
 
 local function reloadConfig(changedPaths)
   for _, path in ipairs(changedPaths) do
