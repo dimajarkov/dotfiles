@@ -1,6 +1,6 @@
 ---
 name: web-debug
-description: "Diagnose live frontend auth, requests, forms, rendering, or stale-state failures through the approved browser route. Use isolated Chrome diagnostics for synthetic QA and Codex Computer Use for rendered/native behavior; preserve Zen-specific routing."
+description: "Diagnose live frontend auth, requests, forms, rendering, or stale-state failures through the approved browser route. Use isolated Chrome diagnostics for synthetic QA and Codex Computer Use for rendered/native behavior; preserve Search-specific routing."
 ---
 
 # Web debugging via the live page
@@ -8,7 +8,7 @@ description: "Diagnose live frontend auth, requests, forms, rendering, or stale-
 First read `~/.agents/skills/browser-routing/SKILL.md` for browser selection, task/profile ownership, and evidence scope.
 For approved synthetic Chrome QA, use the upstream `chrome-devtools-axi` CLI and the repository's supported runtime/authentication commands.
 Verify the disposable profile and target page before diagnostics; use fabricated accounts and preserve repository authorization boundaries.
-For a Zen-specific failure, reproduce in Zen through Codex Computer Use and inspect Zen's own Developer Tools; Chrome results do not establish Zen behavior.
+For a Search-specific failure, reproduce in Search through Codex Computer Use and inspect Search's own Developer Tools; Chrome results do not establish Search behavior.
 Use Codex Computer Use for rendered end-user behavior and visual/native checks, with any narrower repository proof mechanism applied through its owner.
 
 ## Upstream session invocation
@@ -32,7 +32,7 @@ qa() {
 3. Inspect bounded `console --type error --limit 20` and `network --limit 50` diagnostics.
 4. Inspect only necessary privacy-safe request details or non-secret runtime claims through the supported diagnostic commands.
 5. Form a falsifiable hypothesis, change the code, and replay the real flow with an observable pass/fail assertion.
-   Label the observed browser; do not add an unrelated Zen acceptance gate to a Chrome QA task.
+   Label the observed browser; do not add an unrelated Search acceptance gate to a Chrome QA task.
 
 Keep the same cwd and session identity between calls.
 Do not stop the browser between reproduction and verification.

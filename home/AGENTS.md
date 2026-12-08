@@ -21,9 +21,14 @@ These are common instructions for Dmitri's agents across all scenarios.
 
 ## Browser routing
 
-- Use Zen for browser work by default, including personal browsing, inspection, and non-app-testing tasks.
+- Use Search for browser work by default, including personal browsing, inspection, and non-app-testing tasks.
 - Use Chrome only for approved application testing through the repository's isolated, disposable QA route.
-- Do not substitute Chrome for a Zen-specific task or access personal Chrome sessions for testing.
+- Do not substitute Chrome for a Search-specific task or access personal Chrome sessions for testing.
+
+## Shared skills
+
+- Create new user-global skills in `~/dotfiles/home/.agents/skills/<name>/SKILL.md` so they stay tracked and shared across all harnesses.
+- After adding, renaming, or removing a skill there, run `skillshare sync` so Antigravity (`~/.gemini/config/skills`), Claude (`~/.claude/skills`), Codex (`~/.codex/skills`), Cursor (`~/.cursor/skills`), and Pi (`~/.pi/agent/skills`) all receive it (OMP reads `~/.agents/skills` directly).
 
 ## Container runtime policy
 

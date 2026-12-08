@@ -344,7 +344,7 @@ export default function browserExtension(pi: ExtensionAPI) {
     promptSnippet:
       "Open a URL in a temporary headless browser context to inspect an approved test app's DOM, storage, network, and console instead of asking the user to copy from devtools",
     promptGuidelines: [
-      "Follow repository-owned runtime, authentication, and proof rules. Use this optional Chromium route only when approved for synthetic application QA; never use personal browser profiles or present its evidence as Zen or native-app behavior.",
+      "Follow repository-owned runtime, authentication, and proof rules. Use this optional Chromium route only when approved for synthetic application QA; never use personal browser profiles or present its evidence as Search or native-app behavior.",
       "When repository-owned instructions approve this route for synthetic application QA, use browser_goto + browser_eval + browser_console + browser_network to inspect frontend issues instead of asking the user to copy-paste from devtools.",
       "When repository-owned instructions approve this route for synthetic application QA, use browser_goto to reproduce the reported flow before forming a hypothesis from source alone.",
       "After a frontend change, use browser_goto plus browser_click / browser_fill for end-to-end verification only when repository-owned instructions approve this isolated synthetic QA route; do not replace another required proof route.",

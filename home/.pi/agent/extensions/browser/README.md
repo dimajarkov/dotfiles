@@ -125,7 +125,7 @@ Pass `clear: false` to peek without draining.
 - The extension does not authorize or replace a repository-required runtime, authentication flow, test, or proof route.
   If the required route is unavailable, do not substitute this extension.
 - Report observations as headless Chromium evidence only.
-  They do not prove branded Chrome, Zen, native-app, or other browser behavior, and must not be described as Zen compatibility.
+  They do not prove branded Chrome, Search, native-app, or other browser behavior, and must not be described as Search compatibility.
 - The separate public `chrome-devtools-axi` launcher delegates to the installed upstream CLI.
   Read its `--help` for isolated launch, named sessions and explicit endpoint attachment.
   Repository runtime and authentication instructions establish task ownership; neither CLI nor this optional extension provides an egress-containment guarantee.

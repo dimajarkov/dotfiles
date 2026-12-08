@@ -467,8 +467,10 @@ in {
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.pi/agent/models.json";
   home.file.".pi/agent/mcp.json".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.pi/agent/mcp.json";
-  home.file.".pi/agent/skills/web-debug".source =
-    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.pi/agent/skills/web-debug";
+  home.file.".pi/agent/skills/web-debug" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.agents/skills/web-debug";
+    force = true;
+  };
   home.file.".pi/agent/themes/catppuccin-latte.json".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.pi/agent/themes/catppuccin-latte.json";
   home.file.".pi/agent/themes/catppuccin-mocha.json".source =
@@ -664,6 +666,10 @@ in {
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.claude/statusline.sh";
   home.file.".gemini/antigravity-cli/statusline.sh".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.gemini/antigravity-cli/statusline.sh";
+  home.file.".gemini/config/AGENTS.md" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/AGENTS.md";
+    force = true;
+  };
   # Antigravity CLI atomically rewrites settings.json (0600) and stores runtime state
   # (trustedWorkspaces, model, permissions) there, so merge defaults instead of symlinking.
   home.activation.configureAntigravitySettings = config.lib.dag.entryAfter [ "linkGeneration" ] ''
