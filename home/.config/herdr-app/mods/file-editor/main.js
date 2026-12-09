@@ -361,7 +361,7 @@ export default class FileEditor extends View {
       stale: false, marking: false, cost: 0, heading: false, headAt: 0,
     };
     d.markdown = d.kind === "markdown";
-    d.preview = Boolean(d.kind && !previews.binary(d.kind) && d.preview);
+    d.preview = Boolean(d.kind && !previews.binary(d.kind) && (o.preview ?? d.markdown));
     // Each side has one temporary tab, used again in place.
     const previous = d.temporary && this.docs.find(file => file.temporary && file.side === side);
     // A native text change can already be visible before its change callback runs.
