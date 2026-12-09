@@ -1,4 +1,6 @@
-"""Ensure Antigravity CLI settings.json uses the managed default color scheme."""
+"""Ensure Antigravity CLI settings.json uses managed defaults and trusted workspaces."""
+
+from __future__ import annotations
 
 import argparse
 import json
@@ -7,7 +9,11 @@ from pathlib import Path
 import tempfile
 
 
-def configure(destination: Path, color_scheme: str) -> bool:
+def configure(
+    destination: Path,
+    color_scheme: str,
+    trusted_workspaces: list[str] | None = None,
+) -> bool:
     if destination.exists() and not destination.is_file():
         raise ValueError(f"Settings destination is not a regular file: {destination}")
 
@@ -21,10 +27,32 @@ def configure(destination: Path, color_scheme: str) -> bool:
     else:
         data = {}
 
-    if data.get("colorScheme") == color_scheme and destination.exists():
+    changed = not destination.exists()
+    if data.get("colorScheme") != color_scheme:
+        data["colorScheme"] = color_scheme
+        changed = True
+
+    if trusted_workspaces:
+        existing = data.get("trustedWorkspaces")
+        if existing is None:
+            merged: list[str] = []
+        elif isinstance(existing, list):
+            merged = [item for item in existing if isinstance(item, str)]
+        else:
+            raise ValueError(
+                f"Settings trustedWorkspaces must be a JSON array: {destination}"
+            )
+        for workspace in trusted_workspaces:
+            if workspace and workspace not in merged:
+                merged.append(workspace)
+                changed = True
+        if data.get("trustedWorkspaces") != merged:
+            data["trustedWorkspaces"] = merged
+            changed = True
+
+    if not changed:
         return False
 
-    data["colorScheme"] = color_scheme
     content = json.dumps(data, indent=2) + "\n"
 
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -38,7 +66,7 @@ def configure(destination: Path, color_scheme: str) -> bool:
         os.replace(temporary, destination)
     finally:
         Path(temporary).unlink(missing_ok=True)
-    print(f"Configured Antigravity CLI colorScheme: {color_scheme}")
+    print(f"Configured Antigravity CLI settings: {destination}")
     return True
 
 
@@ -46,5 +74,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--destination", required=True, type=Path)
     parser.add_argument("--color-scheme", default="adaptive")
+    parser.add_argument(
+        "--trust-workspace",
+        action="append",
+        default=[],
+        help="Workspace root to ensure is present in trustedWorkspaces (repeatable).",
+    )
     arguments = parser.parse_args()
-    configure(arguments.destination, arguments.color_scheme)
+    configure(
+        arguments.destination,
+        arguments.color_scheme,
+        arguments.trust_workspace,
+    )

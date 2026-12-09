@@ -680,7 +680,9 @@ in {
   home.activation.configureAntigravitySettings = config.lib.dag.entryAfter [ "linkGeneration" ] ''
     run ${pkgs.python3}/bin/python3 ${./scripts/configure-antigravity-settings.py} \
       --destination "${config.home.homeDirectory}/.gemini/antigravity-cli/settings.json" \
-      --color-scheme "adaptive"
+      --color-scheme "adaptive" \
+      --trust-workspace "${config.home.homeDirectory}" \
+      --trust-workspace "/Volumes/OWC Envoy Ultra"
   '';
   home.file.".claude/CLAUDE.md".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/AGENTS.md";
