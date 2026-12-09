@@ -640,6 +640,11 @@ in {
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/hunk/config.toml";
   home.file.".config/skillshare/config.yaml".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/skillshare/config.yaml";
+  home.activation.syncSkillshare = config.lib.dag.entryAfter [ "linkGeneration" ] ''
+    if [ -x /opt/homebrew/bin/skillshare ]; then
+      run /opt/homebrew/bin/skillshare sync --global --no-tui
+    fi
+  '';
   home.file."AGENTS.md".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/AGENTS.md";
   home.file.".agents/AGENTS.md".source =
