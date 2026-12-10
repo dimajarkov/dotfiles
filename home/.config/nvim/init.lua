@@ -228,6 +228,7 @@ require('kanagawa').setup({
 require("rose-pine").setup()
 require('system-appearance').setup()
 require('tabline').setup()
+require('statusline').setup()
 
 -- Markdown
 local function open_with_glow()
