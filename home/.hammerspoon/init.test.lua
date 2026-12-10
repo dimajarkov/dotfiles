@@ -655,12 +655,79 @@ if mode == "orca" then
   assert(keyTapCallback(keyEvent(hs.keycodes.map.b)) == true)
   assert(canvasFrames[#canvasFrames].x == 321, "Re-opening sidebar must immediately return highlight to x=321")
 
-  -- Passive Cmd+L toggles right sidebar optimistically without consuming the key.
+  -- Passive Cmd+Shift+E toggles right sidebar optimistically without consuming the key.
   local beforeWidth = canvasFrames[#canvasFrames].w
   assert(keyTapCallback(keyEvent(hs.keycodes.map.l, { cmd = true })) == false)
-  assert(canvasFrames[#canvasFrames].w == beforeWidth - 350, "Cmd+L must immediately shrink width by rightSidebarWidth")
-  assert(keyTapCallback(keyEvent(hs.keycodes.map.l, { cmd = true })) == false)
-  assert(canvasFrames[#canvasFrames].w == beforeWidth, "Second Cmd+L must restore full width")
+  assert(canvasFrames[#canvasFrames].w == beforeWidth, "Cmd+L must no longer toggle right sidebar")
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.e, { cmd = true, shift = true })) == false)
+  assert(
+    canvasFrames[#canvasFrames].w == beforeWidth - 350,
+    "Cmd+Shift+E must immediately shrink width by rightSidebarWidth"
+  )
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.e, { cmd = true, shift = true })) == false)
+  assert(canvasFrames[#canvasFrames].w == beforeWidth, "Second Cmd+Shift+E must restore full width")
+
+  -- Passive Cmd+Opt+1/3/4 open right sidebar optimistically without consuming the key.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["1"], { cmd = true, alt = true })) == false)
+  assert(
+    canvasFrames[#canvasFrames].w == beforeWidth - 350,
+    "Cmd+Opt+1 must immediately shrink width by rightSidebarWidth"
+  )
+  -- Repeated Cmd+Opt+3 keeps right sidebar open (does not toggle it closed).
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["3"], { cmd = true, alt = true })) == false)
+  assert(
+    canvasFrames[#canvasFrames].w == beforeWidth - 350,
+    "Cmd+Opt+3 must keep right sidebar open"
+  )
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["4"], { cmd = true, alt = true })) == false)
+  assert(
+    canvasFrames[#canvasFrames].w == beforeWidth - 350,
+    "Cmd+Opt+4 must keep right sidebar open"
+  )
+  -- Cmd+Shift+E closes it again.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.e, { cmd = true, shift = true })) == false)
+  assert(canvasFrames[#canvasFrames].w == beforeWidth, "Cmd+Shift+E must close right sidebar opened by Cmd+Opt+1..4")
+
+  -- Cmd+Opt+2 opens right sidebar if closed and presses the Agents tab button.
+  local agentsButton = element({
+    AXRole = "AXButton",
+    AXTitle = "Agents",
+    AXDescription = "Agents",
+    AXSize = { w = 32, h = 36 },
+  })
+  local explorerButton = element({
+    AXRole = "AXButton",
+    AXTitle = "Explorer (⌥⌘1)",
+    AXDescription = "Explorer (⌥⌘1)",
+    AXSize = { w = 32, h = 36 },
+  })
+  local activityBarGroup = element({
+    AXRole = "AXGroup",
+    AXChildren = { explorerButton, agentsButton },
+  })
+  mockAxWinElement = element({
+    AXRole = "AXWindow",
+    AXChildren = { activityBarGroup },
+  })
+  selectedMenuItems = {}
+  buttonPresses = 0
+  timers = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["2"], { cmd = true, alt = true })) == true)
+  assert(
+    canvasFrames[#canvasFrames].w == beforeWidth - 350,
+    "Cmd+Opt+2 from closed state must open right sidebar optimistically"
+  )
+  assert(#selectedMenuItems == 1 and selectedMenuItems[1][3] == "Toggle Right Sidebar")
+  assert(#timers >= 1)
+  timers[#timers].callback()
+  assert(buttonPresses == 1, "Cmd+Opt+2 must press Agents button after opening right sidebar")
+
+  -- Cmd+Opt+2 when right sidebar is already open immediately presses Agents without toggling sidebar.
+  selectedMenuItems = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["2"], { cmd = true, alt = true })) == true)
+  assert(#selectedMenuItems == 0, "Cmd+Opt+2 must not re-toggle an already-open right sidebar")
+  assert(buttonPresses == 2, "Cmd+Opt+2 must immediately press Agents button when right sidebar is open")
+  mockAxWinElement = nil
 
   -- AC-2 & AC-3: Tab h splits right and immediately highlights ONLY the new right empty split pane.
   _G.orcaNavigation.resetTransientState()

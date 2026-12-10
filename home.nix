@@ -572,6 +572,8 @@ in {
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.aerospace.toml";
   home.file.".hammerspoon/init.lua".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.hammerspoon/init.lua";
+  home.file.".orca/keybindings.json".source =
+    config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.orca/keybindings.json";
   home.file.".config/gh/config.yml".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/gh/config.yml";
   home.file."Library/Application Support/lazygit/config.yml".source =

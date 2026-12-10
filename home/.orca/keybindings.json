@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "keybindings": {
+    "sidebar.right.toggle": ["Mod+Shift+E"],
+    "sidebar.explorer.toggle": ["Mod+Alt+1"],
+    "sidebar.sourceControl.toggle": ["Mod+Alt+3"],
+    "sidebar.checks.toggle": ["Mod+Alt+4"]
+  },
+  "platforms": {
+    "darwin": {},
+    "linux": {},
+    "win32": {}
+  },
+  "migrations": {
+    "legacySettings": "done"
+  }
+}
