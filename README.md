@@ -85,6 +85,13 @@ For the `ci-runner` account reached through Herdr's saved Yuri machine, use the
 It reuses the development configuration without changing Yuri's desktop or Homebrew packages.
 Orca and Herdr worktrees on `dmitris-macbook-pro` live on the external OWC Envoy Ultra SSD; see [external worktree storage](docs/worktree-external-storage.md) for the symlink contract, drive-safety rules, and Tailscale topology.
 
+### Browser
+
+Search (`/Applications/Search.app`) is the daily-driver browser for personal browsing and everyday web use.
+It is installed directly rather than declared as a Homebrew cask in `configuration.nix`, and macOS default-browser selection is a per-user setting outside Nix.
+Isolated Chrome / Chrome for Testing remains reserved for approved application testing and QA, as noted in `home/AGENTS.md`.
+Press `Cmd-K` from any page to search and switch to an open tab; you can also enable "⌘T finds your open tabs" in Search's settings if you want `Cmd-T` to prioritize matching open tabs before opening a new one.
+
 ### Local video playback
 
 IINA is declared in `configuration.nix` as a Homebrew cask.
