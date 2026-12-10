@@ -50,6 +50,7 @@ in {
     neovim
     nerd-fonts.hack
     nodejs_22
+    poppler-utils
     ripgrep
     ruff
     starship
