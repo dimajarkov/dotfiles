@@ -450,6 +450,19 @@
                               "content": {
                                 "mod": "branch-pr"
                               }
+                            },
+                            {
+                              "id": "search",
+                              "type": "block",
+                              "content": {
+                                "mod": "project-search",
+                                "props": {
+                                  "back": {
+                                    "stack": "panel-body",
+                                    "child": "files"
+                                  }
+                                }
+                              }
                             }
                           ],
                           "active": "files"
@@ -536,6 +549,24 @@
       "type": "block",
       "content": {
         "mod": "smart-scroll"
+      },
+      "size": {
+        "px": 0
+      }
+    },
+    {
+      "id": "search-keys",
+      "type": "block",
+      "content": {
+        "mod": "project-search",
+        "props": {
+          "keys": true,
+          "show": {
+            "panel": "panel",
+            "stack": "panel-body",
+            "child": "search"
+          }
+        }
       },
       "size": {
         "px": 0

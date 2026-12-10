@@ -655,6 +655,10 @@ in {
     source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/branch-pr";
     force = true;
   };
+  home.file.".config/herdr-app/mods/project-search" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/project-search";
+    force = true;
+  };
   home.file.".config/hunk/config.toml".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/hunk/config.toml";
   home.file.".config/skillshare/config.yaml".source =
