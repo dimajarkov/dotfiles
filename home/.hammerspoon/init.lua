@@ -920,6 +920,7 @@ local function flattenOrcaLayout(state, contentRect)
         panes[idx].terminalSubPaneCount = countInGroup
         panes[idx].isTerminalTab = true
         panes[idx].activeTabId = activeTabId
+        panes[idx].groupRect = rect
       end
       return
     end
@@ -964,6 +965,7 @@ local function flattenOrcaLayout(state, contentRect)
       terminalSubPaneCount = 1,
       ancestors = ancestors,
       rect = rect,
+      groupRect = rect,
       highlightRect = rect,
       clickX = clickX,
       clickY = clickY,
@@ -1904,6 +1906,121 @@ local function pressOrcaRightSidebarTab(app, rightSidebarWidth, tabSpec)
   return ok
 end
 
+local function matchesOrcaNewTabButton(el)
+  if not el then
+    return false
+  end
+  local role = axAttribute(el, "AXRole")
+  if role ~= "AXPopUpButton" and role ~= "AXButton" then
+    return false
+  end
+  local title = axAttribute(el, "AXTitle") or ""
+  local desc = axAttribute(el, "AXDescription") or ""
+  if title ~= "New tab" and desc ~= "New tab" then
+    return false
+  end
+  local frame = axAttribute(el, "AXFrame")
+  if type(frame) == "table" and ((frame.w and frame.w <= 0) or (frame.h and frame.h <= 0)) then
+    return false
+  end
+  return true
+end
+
+local function findOrcaNewTabButton(win, activeGroupRect)
+  if not win or not hs.axuielement or not hs.axuielement.windowElement then
+    return nil
+  end
+  local ok, axWin = pcall(hs.axuielement.windowElement, win)
+  if not ok or not axWin then
+    return nil
+  end
+
+  local candidates = {}
+  local function walk(el, depth)
+    if not el or depth > 35 then
+      return
+    end
+    local role = axAttribute(el, "AXRole")
+    if role == "AXPopUpButton" or role == "AXButton" then
+      if matchesOrcaNewTabButton(el) then
+        candidates[#candidates + 1] = {
+          el = el,
+          frame = axAttribute(el, "AXFrame"),
+        }
+      end
+      return
+    end
+    if role == "AXStaticText" or role == "AXImage" then
+      return
+    end
+    local children = axAttribute(el, "AXChildren")
+    if type(children) == "table" then
+      for _, child in ipairs(children) do
+        walk(child, depth + 1)
+      end
+    end
+  end
+
+  walk(axWin, 0)
+  if #candidates == 0 then
+    return nil
+  end
+
+  if activeGroupRect then
+    local bestInGroup = nil
+    local bestDy = math.huge
+    for _, item in ipairs(candidates) do
+      local f = item.frame
+      if type(f) == "table" and f.x and f.y and f.w and f.h then
+        local cx = f.x + (f.w * 0.5)
+        local cy = f.y + (f.h * 0.5)
+        if
+          cx >= (activeGroupRect.x - 4)
+          and cx <= (activeGroupRect.x + activeGroupRect.w + 4)
+          and cy >= (activeGroupRect.y - 4)
+          and cy <= (activeGroupRect.y + ORCA_TAB_BAR_HEIGHT + 24)
+        then
+          local dy = math.abs(cy - (activeGroupRect.y + ORCA_TAB_BAR_HEIGHT * 0.5))
+          if dy < bestDy then
+            bestDy = dy
+            bestInGroup = item.el
+          end
+        end
+      end
+    end
+    if bestInGroup then
+      return bestInGroup
+    end
+  end
+
+  return candidates[1].el
+end
+
+local function openOrcaNewTabMenu(app)
+  local orcaApp = app or hs.application.frontmostApplication()
+  if not orcaApp then
+    sendShortcut({ "cmd" }, "t")
+    scheduleOrcaSettleBurst()
+    return false
+  end
+  local snap = getOrcaLayoutSnapshot(orcaApp)
+  local win = (snap and snap.window) or orcaApp:focusedWindow() or orcaApp:mainWindow()
+  local activeGroupRect = snap and snap.activePane and (snap.activePane.groupRect or snap.activePane.rect) or nil
+  local button = findOrcaNewTabButton(win, activeGroupRect)
+  if button then
+    local ok = pcall(function()
+      button:performAction("AXPress")
+    end)
+    if ok then
+      scheduleOrcaSettleBurst()
+      return true
+    end
+  end
+  sendShortcut({ "cmd" }, "t")
+  scheduleOrcaSettleBurst()
+  return false
+end
+
 local function openOrcaPluginPanelViaCli(pluginKey)
   if not pluginKey or not hs.task or not hs.task.new then
     return false
@@ -2180,6 +2297,7 @@ orcaNavigation.toggleOptimisticSidebar = toggleOptimisticSidebar
 orcaNavigation.setOptimisticSidebar = setOptimisticSidebar
 orcaNavigation.openRightSidebarTab = openOrcaRightSidebarTab
 orcaNavigation.openAgentsRightSidebarTab = openOrcaAgentsRightSidebarTab
+orcaNavigation.openNewTabMenu = openOrcaNewTabMenu
 orcaNavigation.isResizeMode = function()
   return orcaResizeMode
 end
@@ -2230,7 +2348,9 @@ addKeyBinding(orcaPlainBindings, "b", function(app)
   toggleOptimisticSidebar("sidebarOpen", true, app)
 end)
 addKeyBinding(orcaPlainBindings, "e", shortcutAction({ "cmd" }, "p"))
-addKeyBinding(orcaPlainBindings, "c", shortcutAction({ "cmd" }, "t", true))
+addKeyBinding(orcaPlainBindings, "c", function(app)
+  openOrcaNewTabMenu(app)
+end)
 addKeyBinding(orcaPlainBindings, "p", shortcutAction({ "cmd", "shift" }, "[", true))
 addKeyBinding(orcaPlainBindings, "n", shortcutAction({ "cmd", "shift" }, "]", true))
 for digit = 1, 9 do

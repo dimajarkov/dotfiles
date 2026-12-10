@@ -313,7 +313,53 @@
                   "id": "tabs",
                   "type": "block",
                   "content": {
-                    "mod": "sheet-tabs-clean"
+                    "mod": "better-tabs",
+                    "props": {
+                      "buttons": [
+                        {
+                          "id": "files",
+                          "label": "Files",
+                          "icon": "file",
+                          "when": {
+                            "node": "files"
+                          },
+                          "action": {
+                            "type": "panel",
+                            "container": "panel",
+                            "stack": "panel-body",
+                            "target": "files"
+                          }
+                        },
+                        {
+                          "id": "changes",
+                          "label": "Changes",
+                          "icon": "changes",
+                          "when": {
+                            "node": "changes"
+                          },
+                          "action": {
+                            "type": "panel",
+                            "container": "panel",
+                            "stack": "panel-body",
+                            "target": "changes"
+                          }
+                        },
+                        {
+                          "id": "prs",
+                          "label": "PRs",
+                          "icon": "mods/branch-pr/icons/pull-request.svg",
+                          "when": {
+                            "node": "pull-requests"
+                          },
+                          "action": {
+                            "type": "panel",
+                            "container": "panel",
+                            "stack": "panel-body",
+                            "target": "pull-requests"
+                          }
+                        }
+                      ]
+                    }
                   },
                   "size": {
                     "weight": 1
@@ -385,7 +431,7 @@
                               "id": "files",
                               "type": "block",
                               "content": {
-                                "mod": "file-icons"
+                                "mod": "file-explorer"
                               }
                             },
                             {
@@ -396,6 +442,13 @@
                                 "props": {
                                   "bare": true
                                 }
+                              }
+                            },
+                            {
+                              "id": "pull-requests",
+                              "type": "block",
+                              "content": {
+                                "mod": "branch-pr"
                               }
                             }
                           ],
@@ -493,6 +546,16 @@
     "width": 1,
     "color": "border"
   },
+  "floating": [
+    {
+      "id": "better-alerts",
+      "content": {
+        "mod": "better-alerts"
+      },
+      "edge": "bottom",
+      "align": "end"
+    }
+  ],
   "link_handlers": [
     "cockpit-browser",
     "editor-links"

@@ -825,6 +825,85 @@ if mode == "orca" then
   )
   mockAxWinElement = nil
 
+  -- Tab+c opens Orca's native "New tab" menu in the active pane via AXPress.
+  do
+    local prevReadState = _G.orcaNavigation.readState
+    local splitState = {
+      worktreeId = "wt-newtab",
+      ui = {
+        activeView = "terminal",
+        sidebarOpen = true,
+        sidebarWidth = 200,
+        rightSidebarOpen = false,
+        statusBarVisible = true,
+      },
+      settings = { experimentalAppRail = true },
+      activeGroupId = "g-left",
+      tabGroups = {
+        { id = "g-left", activeTabId = "chat-1" },
+        { id = "g-right", activeTabId = "chat-2" },
+      },
+      tabGroupLayout = {
+        type = "split",
+        direction = "horizontal",
+        ratio = 0.5,
+        first = { type = "leaf", groupId = "g-left" },
+        second = { type = "leaf", groupId = "g-right" },
+      },
+      terminalLayoutsByTabId = {},
+    }
+    _G.orcaNavigation.readState = function()
+      return splitState
+    end
+
+    local leftNewTabPressed = 0
+    local rightNewTabPressed = 0
+    local leftNewTabBtn = element({
+      AXRole = "AXPopUpButton",
+      AXTitle = "New tab",
+      AXDescription = "New tab",
+      AXFrame = { x = 310, y = 4, w = 26, h = 27 },
+    })
+    leftNewTabBtn.performAction = function(_, action)
+      assert(action == "AXPress")
+      leftNewTabPressed = leftNewTabPressed + 1
+    end
+    local rightNewTabBtn = element({
+      AXRole = "AXPopUpButton",
+      AXTitle = "New tab",
+      AXDescription = "New tab",
+      AXFrame = { x = 860, y = 4, w = 26, h = 27 },
+    })
+    rightNewTabBtn.performAction = function(_, action)
+      assert(action == "AXPress")
+      rightNewTabPressed = rightNewTabPressed + 1
+    end
+    mockAxWinElement = element({
+      AXRole = "AXWindow",
+      AXChildren = {
+        element({ AXRole = "AXGroup", AXChildren = { leftNewTabBtn, rightNewTabBtn } }),
+      },
+    })
+
+    _G.orcaNavigation.resetTransientState()
+    keyActions = {}
+    assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+    assert(keyTapCallback(keyEvent(hs.keycodes.map.c)) == true)
+    assert(leftNewTabPressed == 1 and rightNewTabPressed == 0, "Tab+c must press left pane New tab button when g-left is active")
+    assert(#keyActions == 0, "Tab+c must not send Cmd+T when New tab button AXPress succeeds")
+
+    splitState.activeGroupId = "g-right"
+    keyActions = {}
+    assert(keyTapCallback(keyEvent(hs.keycodes.map.tab)) == true)
+    assert(keyTapCallback(keyEvent(hs.keycodes.map.c)) == true)
+    assert(leftNewTabPressed == 1 and rightNewTabPressed == 1, "Tab+c must press right pane New tab button when g-right is active")
+    assert(#keyActions == 0, "Tab+c must not send Cmd+T when right pane New tab button AXPress succeeds")
+
+    -- Restore readState and clear mockAxWinElement.
+    _G.orcaNavigation.readState = prevReadState
+    mockAxWinElement = nil
+  end
+
   -- AC-2 & AC-3: Tab h splits right and immediately highlights ONLY the new right empty split pane.
   _G.orcaNavigation.resetTransientState()
   mockOrcaState.ui.sidebarOpen = false

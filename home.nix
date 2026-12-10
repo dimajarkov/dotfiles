@@ -595,6 +595,10 @@ in {
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/smart-scroll/mod.json";
   home.file.".config/herdr-app/mods/smart-scroll/main.js".source =
     config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/smart-scroll/main.js";
+  home.file.".config/herdr-app/mods/better-alerts" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/better-alerts";
+    force = true;
+  };
   home.file.".config/herdr-app/mods/cockpit-browser" = {
     source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/cockpit-browser";
     force = true;
@@ -603,12 +607,20 @@ in {
     source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/file-icons";
     force = true;
   };
+  home.file.".config/herdr-app/mods/file-explorer" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/file-explorer";
+    force = true;
+  };
   home.file.".config/herdr-app/mods/spaces-sidebar" = {
     source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/spaces-sidebar";
     force = true;
   };
   home.file.".config/herdr-app/mods/better-sidebar" = {
     source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/better-sidebar";
+    force = true;
+  };
+  home.file.".config/herdr-app/mods/better-tabs" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/better-tabs";
     force = true;
   };
   home.file.".config/herdr-app/mods/skillsgate" = {
@@ -637,6 +649,10 @@ in {
   };
   home.file.".config/herdr-app/mods/space-status" = {
     source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/space-status";
+    force = true;
+  };
+  home.file.".config/herdr-app/mods/branch-pr" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/branch-pr";
     force = true;
   };
   home.file.".config/hunk/config.toml".source =

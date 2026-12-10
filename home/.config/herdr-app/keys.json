@@ -40,6 +40,7 @@
     "cmd-shift-e": "layout.toggle:panel",
     "cmd-alt-1": { "command": "layout.select", "args": { "stack": "panel-body", "child": "files" } },
     "cmd-alt-2": { "command": "layout.select", "args": { "stack": "panel-body", "child": "changes" } },
+    "cmd-alt-3": { "command": "layout.select", "args": { "stack": "panel-body", "child": "pull-requests" } },
     "cmd-=": "app.zoom_in",
     "cmd-+": "app.zoom_in",
     "cmd--": "app.zoom_out",
@@ -116,7 +117,8 @@
     "tab x": "pane.close",
     "tab s": "app.settings",
     "tab shift-/": "app.help",
-    "cmd-e": "layout.toggle:panel"
+    "cmd-e": "layout.toggle:panel",
+    "cmd-z": "file-explorer.undo"
   },
   "terminal": {
     "cmd-f": "terminal.search",
@@ -176,5 +178,10 @@
     "cmd-alt-\\": "file-editor.other-side",
     "ctrl-shift-v": "file-editor.preview",
     "tab tab": "file-editor.tab"
+  },
+  "mod:file-explorer": {
+    "cmd-alt-c": "file-explorer.copy-path",
+    "cmd-alt-shift-c": "file-explorer.copy-relative-path",
+    "cmd-backspace": "file-explorer.delete"
   }
 }

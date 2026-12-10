@@ -93,6 +93,13 @@ const REFOCUS = 300, REFOCUS_SOON = 60;
 const CSV_WIDTH = 150, CSV_MIN_WIDTH = 64, CSV_MAX_WIDTH = 800, CSV_GUTTER = 52;
 const CSV_ROW = 27, CSV_EDIT_ROW = 76;
 const csvWidth = width => Math.max(CSV_MIN_WIDTH, Math.min(CSV_MAX_WIDTH, width));
+const MEDIA_ZOOM_MIN = 0.25, MEDIA_ZOOM_MAX = 8, MEDIA_ZOOM_STEP = 1.25;
+const clampMediaZoom = (z, min = MEDIA_ZOOM_MIN, max = MEDIA_ZOOM_MAX) =>
+  Math.max(min, Math.min(max, Number.isFinite(z) ? z : 1));
+const pinchZoom = (current, delta, min = MEDIA_ZOOM_MIN, max = MEDIA_ZOOM_MAX) => {
+  if (!Number.isFinite(delta) || delta === 0) return current;
+  return clampMediaZoom(current * Math.exp(delta), min, max);
+};
 const linkModifier = e => (app()?.platform === "macos" ? e.modifiers?.platform : e.modifiers?.control)
   && !e.modifiers?.alt && !e.modifiers?.shift;
 function openWeb(url, cx) {
@@ -707,7 +714,7 @@ export default class FileEditor extends View {
     if (!d || d.previewJob) return;
     if (d.kind === "pdf" && d.media) {
       d.page = Math.max(1, Math.min(d.media.pages, d.media.page + step));
-      if (d.page !== d.media.page) this.refreshPreview(d, cx);
+      if (d.page !== d.media.page) { d.mediaScroll = { x: 0, y: 0 }; this.refreshPreview(d, cx); }
     }
     if (d.kind === "csv" && d.preview && d.csv) {
       this.finishCsv(d, cx);
@@ -1701,9 +1708,23 @@ export default class FileEditor extends View {
         .child(div().p(8).rounded(4).bg(t.background).font_family(settings().font_family).text_size(12).text_color(t.dim).child(block.code));
     }
     const maxW = Math.max(120, (tab.markdownWidth || 780) - 10);
-    const width = Math.min(maxW, media.width);
+    const zoomKey = `mermaid:${block.start}`;
+    const assetZoom = this.assetZoomOf(tab, zoomKey);
+    const baseW = Math.min(maxW, media.width);
+    const width = Math.max(1, baseW * assetZoom);
     const height = Math.max(1, width * media.height / media.width);
-    return box.p(4).items_center().child(image(media.asset).w(width).h(height));
+    return box.p(4)
+      .on_pinch((e, cx) => {
+        if (e.touch_phase === "cancelled") return;
+        this.handle.focus();
+        this.setAssetZoom(tab, zoomKey, pinchZoom(this.assetZoomOf(tab, zoomKey), e.delta, 0.5, 6), cx);
+      })
+      .child(div().id(`fe-md-mermaid-scroll-${tab.n}-${block.start}`).w_full().min_w(0)
+        .when(assetZoom > 1, el => el.overflow_x_scrollbar())
+        .child(div().flex_none().w(Math.max(maxW, width)).flex().justify_center().child(image(media.asset).flex_none().w(width).h(height))))
+      .when(assetZoom !== 1, el => el.child(h_flex().w_full().justify_end().pt(4).px(4)
+        .child(this.button(t, `fe-md-mzoom-${tab.n}-${block.start}`, `${Math.round(assetZoom * 100)}%`,
+          "Reset diagram zoom", cx => { this.handle.focus(); this.setAssetZoom(tab, zoomKey, 1, cx); }))));
   }
 
   page(t, d, tab = d, cx = null) {
@@ -1739,9 +1760,25 @@ export default class FileEditor extends View {
           .when(media.retryable, el => el.child(this.button(t, `fe-md-retry-${tab.n}-${block.start}`, "Retry",
             "Reload this image", cx => retryMedia(d, block.path, cx)))));
         const natural = Math.min(media.width, media.displayWidth);
-        const width = Math.min(tab.markdownWidth || 600, natural);
-        const height = width * media.displayHeight / media.displayWidth;
-        return figure.child(image(media.asset).w(width).h(height)).tooltip(label);
+        const maxW = tab.markdownWidth || 600;
+        const zoomKey = `image:${block.start}`;
+        const assetZoom = this.assetZoomOf(tab, zoomKey);
+        const baseW = Math.min(maxW, natural);
+        const width = Math.max(1, baseW * assetZoom);
+        const height = Math.max(1, width * media.displayHeight / media.displayWidth);
+        return figure
+          .on_pinch((e, cx) => {
+            if (e.touch_phase === "cancelled") return;
+            this.handle.focus();
+            this.setAssetZoom(tab, zoomKey, pinchZoom(this.assetZoomOf(tab, zoomKey), e.delta, 0.5, 6), cx);
+          })
+          .child(div().id(`fe-md-figure-scroll-${tab.n}-${block.start}`).w_full().min_w(0)
+            .when(assetZoom > 1, el => el.overflow_x_scrollbar())
+            .child(image(media.asset).flex_none().w(width).h(height)))
+          .when(assetZoom !== 1, el => el.child(h_flex().pt(4)
+            .child(this.button(t, `fe-md-izoom-${tab.n}-${block.start}`, `${Math.round(assetZoom * 100)}%`,
+              "Reset image zoom", cx => { this.handle.focus(); this.setAssetZoom(tab, zoomKey, 1, cx); }))))
+          .tooltip(label);
       }));
   }
 
@@ -1882,6 +1919,91 @@ export default class FileEditor extends View {
           .child(this.button(t, `fe-csv-apply-${d.n}`, "Apply cell", "Apply to the unsaved CSV draft", cx => this.finishCsv(d, cx), { on: true }))));
   }
 
+  mediaZoomOf(d) {
+    return clampMediaZoom(d.mediaZoom ?? 1);
+  }
+
+  mediaLayout(d, zoom = this.mediaZoomOf(d)) {
+    const media = d?.media;
+    const viewport = d?.side?.mediaSize ?? { width: 360, height: 360 };
+    const vw = Math.max(1, viewport.width), vh = Math.max(1, viewport.height);
+    const width = media?.displayWidth || media?.width || 300;
+    const height = media?.displayHeight || media?.height || 150;
+    const isHtml = d?.kind === "html";
+    const scale = Math.min(Math.max(1, vw - 24) / width, Math.max(1, vh - 24) / height);
+    const htmlWidth = Math.min(1080, Math.max(20, vw - 26));
+    const baseW = isHtml ? htmlWidth : Math.max(1, width * scale);
+    const baseH = isHtml ? (htmlWidth * height / width) : Math.max(1, height * scale);
+    const displayW = Math.max(1, baseW * zoom);
+    const displayH = Math.max(1, baseH * zoom);
+    const pad = isHtml ? 20 : 24;
+    const contentW = displayW + pad;
+    const contentH = displayH + pad;
+    const maxX = Math.max(0, contentW - vw);
+    const maxY = Math.max(0, contentH - vh);
+    return { vw, vh, isHtml, displayW, displayH, pad, contentW, contentH, maxX, maxY };
+  }
+
+  mediaOffset(d, layout = this.mediaLayout(d)) {
+    const raw = d.mediaScroll ?? { x: 0, y: 0 };
+    const x = Math.max(0, Math.min(layout.maxX, Number.isFinite(raw.x) ? raw.x : 0));
+    const y = Math.max(0, Math.min(layout.maxY, Number.isFinite(raw.y) ? raw.y : 0));
+    const imgLeft = layout.maxX > 0 ? (layout.pad / 2) - x : (layout.vw - layout.displayW) / 2;
+    const imgTop = layout.maxY > 0 ? (layout.pad / 2) - y : (layout.isHtml ? layout.pad / 2 : (layout.vh - layout.displayH) / 2);
+    return { x, y, imgLeft, imgTop };
+  }
+
+  panMedia(d, dx, dy, cx) {
+    const layout = this.mediaLayout(d);
+    if (!layout.maxX && !layout.maxY) return;
+    const cur = this.mediaOffset(d, layout);
+    const x = Math.max(0, Math.min(layout.maxX, cur.x + dx));
+    const y = Math.max(0, Math.min(layout.maxY, cur.y + dy));
+    if (Math.abs(x - cur.x) < 0.25 && Math.abs(y - cur.y) < 0.25) return;
+    d.mediaScroll = { x, y };
+    cx.notify();
+  }
+
+  setMediaZoom(d, next, cx, anchor = null) {
+    const oldZoom = this.mediaZoomOf(d);
+    const value = clampMediaZoom(next);
+    const snapped = Math.abs(value - 1) < 0.01 ? 1 : value;
+    if (Math.abs(snapped - oldZoom) < 0.001) return;
+    const before = this.mediaLayout(d, oldZoom);
+    const cur = this.mediaOffset(d, before);
+    const after = this.mediaLayout(d, snapped);
+    if (snapped === 1) {
+      d.mediaScroll = { x: 0, y: 0 };
+    } else {
+      const px = anchor?.x ?? before.vw / 2;
+      const py = anchor?.y ?? before.vh / 2;
+      const relX = (px - cur.imgLeft) / before.displayW;
+      const relY = (py - cur.imgTop) / before.displayH;
+      const newLeft = px - relX * after.displayW;
+      const newTop = py - relY * after.displayH;
+      d.mediaScroll = {
+        x: Math.max(0, Math.min(after.maxX, (after.pad / 2) - newLeft)),
+        y: Math.max(0, Math.min(after.maxY, (after.pad / 2) - newTop)),
+      };
+    }
+    d.mediaZoom = snapped;
+    cx.notify();
+  }
+
+  assetZoomOf(tab, key) {
+    return clampMediaZoom(tab.assetZoom?.get(key) ?? 1, 0.5, 6);
+  }
+
+  setAssetZoom(tab, key, next, cx) {
+    const value = clampMediaZoom(next, 0.5, 6);
+    const snapped = Math.abs(value - 1) < 0.01 ? 1 : value;
+    if (Math.abs(snapped - this.assetZoomOf(tab, key)) < 0.001) return;
+    tab.assetZoom ??= new Map();
+    if (snapped === 1) tab.assetZoom.delete(key);
+    else tab.assetZoom.set(key, snapped);
+    cx.notify();
+  }
+
   previewContent(t, d, empty) {
     if (d.kind === "csv") return this.csvTable(t, d, empty);
     const media = d.media;
@@ -1891,22 +2013,51 @@ export default class FileEditor extends View {
       .when(!d.previewJob && Boolean(d.mediaError), el => el.child(h_flex().justify_center().pb(16)
         .child(this.button(t, `fe-retry-${d.n}`, "Retry", "Try the preview again", cx => this.refreshPreview(d, cx, true)))));
     const shown = image(media.asset);
-    const viewport = d.side.mediaSize ?? { width: 360, height: 360 };
-    const width = media.displayWidth || media.width || 300, height = media.displayHeight || media.height || 150;
-    const scale = Math.min((viewport.width - 24) / width, (viewport.height - 24) / height);
-    const htmlWidth = Math.min(1080, Math.max(20, viewport.width - 26));
-    const isHtml = d.kind === "html";
-    const body = div().id(`fe-media-frame-${d.n}`).flex_1().min_h(0).min_w(0)
+    const layout = this.mediaLayout(d);
+    const pos = this.mediaOffset(d, layout);
+    const pannable = layout.maxX > 0 || layout.maxY > 0;
+    const dragging = this.mediaDrag?.doc === d;
+    const thumbColor = tint(t.muted, "77");
+    const vTrack = Math.max(1, layout.vh - 12);
+    const vThumbH = layout.maxY > 0 ? Math.max(24, Math.min(vTrack, vTrack * layout.vh / layout.contentH)) : 0;
+    const vThumbY = layout.maxY > 0 ? 6 + (vTrack - vThumbH) * (pos.y / layout.maxY) : 0;
+    const hTrack = Math.max(1, layout.vw - 12);
+    const hThumbW = layout.maxX > 0 ? Math.max(24, Math.min(hTrack, hTrack * layout.vw / layout.contentW)) : 0;
+    const hThumbX = layout.maxX > 0 ? 6 + (hTrack - hThumbW) * (pos.x / layout.maxX) : 0;
+    const body = div().id(`fe-media-viewport-${d.n}`).relative().flex_1().w_full().min_h(0).min_w(0).overflow_hidden()
+      .when(pannable && !dragging, el => el.cursor_grab())
+      .when(dragging, el => el.cursor_grabbing())
       .on_size_change((size, cx) => {
         const zoom = settings().zoom || 1;
         d.side.mediaSize = { width: size.width / zoom, height: size.height / zoom };
         cx.notify();
       })
-      .when(isHtml, el => el.overflow_y_scrollbar().px(10).py(10)
-        .child(shown.w(htmlWidth).h(htmlWidth * height / width)))
-      .when(!isHtml, el => el.flex().items_center().justify_center().overflow_hidden()
-        .child(shown.w(Math.max(1, width * scale)).h(Math.max(1, height * scale))));
-    return v_flex().flex_1().min_h(0)
+      .on_mouse_down("left", (e, cx) => {
+        this.handle.focus();
+        if (pannable) {
+          this.mediaDrag = { doc: d, x: e.position.x, y: e.position.y, sx: pos.x, sy: pos.y };
+          cx.notify();
+        }
+      })
+      .on_scroll_wheel((e, cx) => {
+        const appZoom = settings().zoom || 1;
+        const dx = (e.delta?.x ?? 0) / appZoom;
+        const dy = (e.delta?.y ?? 0) / appZoom;
+        if (!dx && !dy) return;
+        this.panMedia(d, -dx, -dy, cx);
+      })
+      .on_pinch((e, cx) => {
+        if (e.touch_phase === "cancelled") return;
+        this.handle.focus();
+        const appZoom = settings().zoom || 1;
+        const anchor = e.local_position ? { x: e.local_position.x / appZoom, y: e.local_position.y / appZoom } : null;
+        this.setMediaZoom(d, pinchZoom(this.mediaZoomOf(d), e.delta), cx, anchor);
+      })
+      .child(shown.absolute().left(pos.imgLeft).top(pos.imgTop).w(layout.displayW).h(layout.displayH))
+      .when(layout.maxY > 0, el => el.child(div().absolute().right(3).top(vThumbY).w(4).h(vThumbH).rounded(2).bg(thumbColor)))
+      .when(layout.maxX > 0, el => el.child(div().absolute().bottom(3).left(hThumbX).h(4).w(hThumbW).rounded(2).bg(thumbColor)));
+    return v_flex().flex_1().w_full().min_w(0).min_h(0).overflow_hidden()
+      .on_mouse_down("left", () => this.handle.focus())
       .when(d.kind === "pdf", el => el.child(this.pager(t, d, `Page ${media.page} of ${media.pages}`,
         !d.previewJob && media.page > 1, !d.previewJob && media.page < media.pages)))
       .when(d.kind === "html", el => el.child(h_flex().h(32).flex_none().px(8).items_center()
@@ -1941,10 +2092,23 @@ export default class FileEditor extends View {
     if (d.dirty || d.csvEdit?.changed) items.push(["Unsaved"]);
     else if (d.readonly) items.push(["Read-only"]);
     if (d.on) items.push(["SSH", "Remote file"]);
+    const zoomable = Boolean(media && !d.mediaError && d.kind !== "csv" && (previews.binary(d.kind) || (d.preview && d.kind !== "markdown")));
+    const mediaZoom = zoomable ? this.mediaZoomOf(d) : 1;
+    const zoomBtn = (id, label, tip, action, opts = {}) => div().id(id).flex_none().px(5).h(18).flex().items_center().justify_center()
+      .rounded(4).text_size(11).whitespace_nowrap()
+      .when(opts.off, el => el.text_color(t.dim).opacity(0.5))
+      .when(!opts.off, el => el.cursor_pointer().text_color(opts.on ? t.accent : t.muted)
+        .hover(s => s.bg(t.raised).text_color(t.foreground))
+        .on_click((_e, cx) => { this.handle.focus(); action(cx); }))
+      .tooltip(tip).child(label);
     return h_flex().id(`fe-status-${n}`).h(24).flex_none().min_w(0).px(10).gap(12).items_center().overflow_x_scroll()
       .border_t(1).border_color(t.border).bg(t.surface).text_color(t.muted).text_size(11)
       .children(items.map(([label, description], i) => div().id(`fe-stat-${n}-${i}`).flex_none().whitespace_nowrap()
-        .when(Boolean(description), el => el.tooltip(description)).child(label)));
+        .when(Boolean(description), el => el.tooltip(description)).child(label)))
+      .when(zoomable, el => el.child(h_flex().ml_auto().flex_none().gap(2).items_center()
+        .child(zoomBtn(`fe-zoom-out-${n}`, "−", "Zoom out", cx => this.setMediaZoom(d, mediaZoom / MEDIA_ZOOM_STEP, cx), { off: mediaZoom <= MEDIA_ZOOM_MIN }))
+        .child(zoomBtn(`fe-zoom-reset-${n}`, `${Math.round(mediaZoom * 100)}%`, "Reset zoom to fit", cx => this.setMediaZoom(d, 1, cx), { on: mediaZoom !== 1 }))
+        .child(zoomBtn(`fe-zoom-in-${n}`, "+", "Zoom in", cx => this.setMediaZoom(d, mediaZoom * MEDIA_ZOOM_STEP, cx), { off: mediaZoom >= MEDIA_ZOOM_MAX }))));
   }
 
   // A line that asks about a disk change or a pending close.
@@ -1979,9 +2143,12 @@ export default class FileEditor extends View {
   // which a click may just have given it.
   arrived(cx) {
     const me = panes().find(p => p.mod === MOD && p.tab === this.tab);
-    const focused = Boolean(me?.focused);
-    if (focused && !this.wasFocused) cx.timer.after(REFOCUS_SOON, () => { if (!this.cur.find.focused) this.focus(); });
+    const focused = Boolean(me?.focused), zoomed = Boolean(me?.zoomed);
+    if (focused && (!this.wasFocused || zoomed !== this.wasZoomed)) {
+      cx.timer.after(REFOCUS_SOON, () => { if (!this.cur.find.focused) this.focus(); });
+    }
     this.wasFocused = focused;
+    this.wasZoomed = zoomed;
   }
 
   // A key went down in the text of `d` and no binding took it: it is about to be typed. Over a
@@ -2017,6 +2184,19 @@ export default class FileEditor extends View {
   // button down.
   pointer(e, cx) {
     const held = e.pressed_button === "left", p = e.local_position, box = e.bounds;
+    if (this.mediaDrag) {
+      const m = this.mediaDrag;
+      if (!held || !this.docs.includes(m.doc)) { this.mediaDrag = null; cx.notify(); return; }
+      const appZoom = settings().zoom || 1;
+      const layout = this.mediaLayout(m.doc);
+      const x = Math.max(0, Math.min(layout.maxX, m.sx - (e.position.x - m.x) / appZoom));
+      const y = Math.max(0, Math.min(layout.maxY, m.sy - (e.position.y - m.y) / appZoom));
+      const cur = m.doc.mediaScroll ?? { x: 0, y: 0 };
+      if (Math.abs(x - cur.x) < 0.25 && Math.abs(y - cur.y) < 0.25) return;
+      m.doc.mediaScroll = { x, y };
+      cx.notify();
+      return;
+    }
     if (this.sizing) {
       if (!held || !this.split) { this.sizing = false; this.store(); cx.notify(); return; }
       if (!p || !box?.width || !box.height) return;
@@ -2057,6 +2237,7 @@ export default class FileEditor extends View {
 
   // The button went up, anywhere in the window: a dragged tab lands where it was aimed.
   released(cx) {
+    if (this.mediaDrag) { this.mediaDrag = null; cx.notify(); return; }
     if (this.sizing) { this.sizing = false; this.store(); cx.notify(); return; }
     const g = this.drag;
     this.drag = null;

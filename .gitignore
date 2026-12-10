@@ -24,6 +24,8 @@ home/.pi/agent/**/node_modules
 
 # Local runtime binaries
 home/.pi/agent/bin/
+home/.config/herdr-app/mods/branch-pr/bin/
+home/.config/herdr-app/mods/better-alerts/bin/
 
 # Local validation state
 .no-mistakes/
