@@ -9,6 +9,8 @@ local mode = assert(arg[1])
 local initPath = assert(arg[2])
 local legacyInitPath = arg[3]
 local buttonPresses = 0
+local pressedTitles = {}
+local spawnedTasks = {}
 local selectedMenuItems = {}
 local disabledMenuItems = {}
 local timers = {}
@@ -56,6 +58,7 @@ local function element(attributes, parent)
     performAction = function(_, action)
       assert(action == "AXPress")
       buttonPresses = buttonPresses + 1
+      pressedTitles[#pressedTitles + 1] = attributes.AXTitle or attributes.AXDescription or ""
     end,
   }
 end
@@ -202,6 +205,17 @@ local hs = {
   fs = {
     pathToAbsolute = function(path)
       return path
+    end,
+  },
+  task = {
+    new = function(cmd, callback, args)
+      local record = { cmd = cmd, args = args, started = false, callback = callback }
+      spawnedTasks[#spawnedTasks + 1] = record
+      return {
+        start = function()
+          record.started = true
+        end,
+      }
     end,
   },
   hotkey = {
@@ -727,6 +741,88 @@ if mode == "orca" then
   assert(keyTapCallback(keyEvent(hs.keycodes.map["2"], { cmd = true, alt = true })) == true)
   assert(#selectedMenuItems == 0, "Cmd+Opt+2 must not re-toggle an already-open right sidebar")
   assert(buttonPresses == 2, "Cmd+Opt+2 must immediately press Agents button when right sidebar is open")
+
+  -- Cmd+Opt+5 opens Agent Deck tab (and ignores bottom status bar button with similar title).
+  local statusBarDeckButton = element({
+    AXRole = "AXButton",
+    AXTitle = "Agent Deck",
+    AXDescription = "Agent Deck",
+    AXPosition = { x = 850, y = 780 },
+    AXSize = { w = 88, h = 20 },
+  })
+  local agentDeckButton = element({
+    AXRole = "AXButton",
+    AXTitle = "Agent Deck for Orca: Agent Deck",
+    AXDescription = "Agent Deck for Orca: Agent Deck",
+    AXPosition = { x = 920, y = 18 },
+    AXSize = { w = 36, h = 35 },
+  })
+  local agentInboxButton = element({
+    AXRole = "AXButton",
+    AXTitle = "Agent Inbox",
+    AXDescription = "Agent Inbox",
+    AXPosition = { x = 956, y = 18 },
+    AXSize = { w = 36, h = 35 },
+  })
+  local fullActivityBarGroup = element({
+    AXRole = "AXGroup",
+    AXChildren = { explorerButton, agentsButton, agentDeckButton, agentInboxButton },
+  })
+  mockAxWinElement = element({
+    AXRole = "AXWindow",
+    AXChildren = { statusBarDeckButton, fullActivityBarGroup },
+  })
+
+  -- Close right sidebar first via Cmd+Shift+E so Cmd+Opt+5 tests opening from closed state.
+  assert(keyTapCallback(keyEvent(hs.keycodes.map.e, { cmd = true, shift = true })) == false)
+  assert(canvasFrames[#canvasFrames].w == beforeWidth)
+
+  selectedMenuItems = {}
+  pressedTitles = {}
+  timers = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["5"], { cmd = true, alt = true })) == true)
+  assert(
+    canvasFrames[#canvasFrames].w == beforeWidth - 350,
+    "Cmd+Opt+5 from closed state must open right sidebar optimistically"
+  )
+  assert(#selectedMenuItems == 1 and selectedMenuItems[1][3] == "Toggle Right Sidebar")
+  assert(#timers >= 1)
+  timers[#timers].callback()
+  assert(
+    #pressedTitles == 1 and pressedTitles[1] == "Agent Deck for Orca: Agent Deck",
+    "Cmd+Opt+5 must press the Agent Deck right-sidebar tab, not the bottom status bar item"
+  )
+
+  -- Cmd+Opt+6 when right sidebar is already open immediately presses Agent Inbox without toggling sidebar.
+  selectedMenuItems = {}
+  pressedTitles = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["6"], { cmd = true, alt = true })) == true)
+  assert(#selectedMenuItems == 0, "Cmd+Opt+6 must not re-toggle an already-open right sidebar")
+  assert(
+    #pressedTitles == 1 and pressedTitles[1] == "Agent Inbox",
+    "Cmd+Opt+6 must immediately press Agent Inbox tab when right sidebar is open"
+  )
+
+  -- When a plugin tab button is not visible in AX, Cmd+Opt+6 falls back to `orca plugin open` after retries.
+  mockAxWinElement = element({
+    AXRole = "AXWindow",
+    AXChildren = { activityBarGroup },
+  })
+  spawnedTasks = {}
+  timers = {}
+  assert(keyTapCallback(keyEvent(hs.keycodes.map["6"], { cmd = true, alt = true })) == true)
+  for _ = 1, 3 do
+    assert(#timers >= 1)
+    timers[#timers].callback()
+  end
+  assert(
+    #spawnedTasks == 1
+      and spawnedTasks[1].started
+      and spawnedTasks[1].args[1] == "plugin"
+      and spawnedTasks[1].args[2] == "open"
+      and spawnedTasks[1].args[3] == "anthony-fp.agent-inbox",
+    "Cmd+Opt+6 must fall back to orca plugin open when AX tab button is absent"
+  )
   mockAxWinElement = nil
 
   -- AC-2 & AC-3: Tab h splits right and immediately highlights ONLY the new right empty split pane.

@@ -1755,6 +1755,23 @@ local function setOptimisticSidebar(field, targetValue, app)
   scheduleOrcaSettleBurst()
 end
 
+local ORCA_CLI_PATH = "/Applications/Orca.app/Contents/Resources/bin/orca"
+
+local ORCA_RIGHT_SIDEBAR_TABS = {
+  agents = {
+    prefixes = { "Agents" },
+    fallbackAfterExplorerIndex = 2,
+  },
+  agentDeck = {
+    prefixes = { "Agent Deck" },
+    pluginKey = "1am.agent-deck",
+  },
+  agentInbox = {
+    prefixes = { "Agent Inbox" },
+    pluginKey = "anthony-fp.agent-inbox",
+  },
+}
+
 local function isVisibleOrcaAxButton(element)
   if not element or axAttribute(element, "AXRole") ~= "AXButton" then
     return false
@@ -1766,16 +1783,26 @@ local function isVisibleOrcaAxButton(element)
   return true
 end
 
-local function isOrcaAgentsTabButton(element)
-  if not isVisibleOrcaAxButton(element) then
+local function matchesOrcaRightSidebarTab(element, tabSpec, winFrame)
+  if not tabSpec or not isVisibleOrcaAxButton(element) then
+    return false
+  end
+  local pos = axAttribute(element, "AXPosition")
+  if pos and winFrame and pos.y and winFrame.y and pos.y > winFrame.y + 120 then
     return false
   end
   local title = axAttribute(element, "AXTitle") or ""
   local desc = axAttribute(element, "AXDescription") or ""
-  return title:sub(1, 6) == "Agents" or desc:sub(1, 6) == "Agents"
+  for _, prefix in ipairs(tabSpec.prefixes or {}) do
+    local len = #prefix
+    if title:sub(1, len) == prefix or desc:sub(1, len) == prefix then
+      return true
+    end
+  end
+  return false
 end
 
-local function findOrcaAgentsTabInContainer(container)
+local function findOrcaRightSidebarTabInContainer(container, tabSpec, winFrame)
   local children = container and axAttribute(container, "AXChildren")
   if type(children) ~= "table" then
     return nil
@@ -1784,7 +1811,7 @@ local function findOrcaAgentsTabInContainer(container)
   local sawExplorer = false
   for _, child in ipairs(children) do
     if isVisibleOrcaAxButton(child) then
-      if isOrcaAgentsTabButton(child) then
+      if matchesOrcaRightSidebarTab(child, tabSpec, winFrame) then
         return child
       end
       local title = axAttribute(child, "AXTitle") or ""
@@ -1795,42 +1822,41 @@ local function findOrcaAgentsTabInContainer(container)
       visibleButtons[#visibleButtons + 1] = child
     end
   end
-  if sawExplorer and #visibleButtons >= 2 then
-    return visibleButtons[2]
+  local fallbackIndex = tabSpec and tabSpec.fallbackAfterExplorerIndex
+  if sawExplorer and fallbackIndex and #visibleButtons >= fallbackIndex then
+    return visibleButtons[fallbackIndex]
   end
   return nil
 end
 
-local function findOrcaAgentsTabButton(win, rightSidebarWidth)
-  if not win or not hs.axuielement then
+local function findOrcaRightSidebarTabButton(win, rightSidebarWidth, tabSpec)
+  if not win or not hs.axuielement or not tabSpec then
     return nil
   end
 
-  if hs.axuielement.systemElementAtPosition then
-    local frame = win:frame()
-    if frame and frame.w and frame.w > 0 then
-      local barLeft = frame.x + frame.w - (rightSidebarWidth or 350)
-      local probePoints = {
-        { x = barLeft + 48, y = frame.y + 18 },
-        { x = barLeft + 16, y = frame.y + 18 },
-      }
-      for _, point in ipairs(probePoints) do
-        local ok, el = pcall(hs.axuielement.systemElementAtPosition, point)
-        local cur = ok and el or nil
-        for _ = 1, 4 do
-          if not cur then
-            break
-          end
-          if isOrcaAgentsTabButton(cur) then
-            return cur
-          end
-          local parent = axAttribute(cur, "AXParent")
-          local sibling = findOrcaAgentsTabInContainer(parent)
-          if sibling then
-            return sibling
-          end
-          cur = parent
+  local frame = win:frame()
+  if hs.axuielement.systemElementAtPosition and frame and frame.w and frame.w > 0 then
+    local barLeft = frame.x + frame.w - (rightSidebarWidth or 350)
+    local probePoints = {
+      { x = barLeft + 48, y = frame.y + 18 },
+      { x = barLeft + 16, y = frame.y + 18 },
+    }
+    for _, point in ipairs(probePoints) do
+      local ok, el = pcall(hs.axuielement.systemElementAtPosition, point)
+      local cur = ok and el or nil
+      for _ = 1, 4 do
+        if not cur then
+          break
         end
+        if matchesOrcaRightSidebarTab(cur, tabSpec, frame) then
+          return cur
+        end
+        local parent = axAttribute(cur, "AXParent")
+        local sibling = findOrcaRightSidebarTabInContainer(parent, tabSpec, frame)
+        if sibling then
+          return sibling
+        end
+        cur = parent
       end
     end
   end
@@ -1842,7 +1868,7 @@ local function findOrcaAgentsTabButton(win, rightSidebarWidth)
         if not el or depth > 18 then
           return nil
         end
-        if isOrcaAgentsTabButton(el) then
+        if matchesOrcaRightSidebarTab(el, tabSpec, frame) then
           return el
         end
         local children = axAttribute(el, "AXChildren")
@@ -1863,12 +1889,12 @@ local function findOrcaAgentsTabButton(win, rightSidebarWidth)
   return nil
 end
 
-local function pressOrcaRightSidebarAgentsTab(app, rightSidebarWidth)
+local function pressOrcaRightSidebarTab(app, rightSidebarWidth, tabSpec)
   if not app then
     return false
   end
   local win = app:focusedWindow() or app:mainWindow()
-  local button = findOrcaAgentsTabButton(win, rightSidebarWidth)
+  local button = findOrcaRightSidebarTabButton(win, rightSidebarWidth, tabSpec)
   if not button then
     return false
   end
@@ -1878,12 +1904,28 @@ local function pressOrcaRightSidebarAgentsTab(app, rightSidebarWidth)
   return ok
 end
 
-local function openOrcaAgentsRightSidebarTab(app)
+local function openOrcaPluginPanelViaCli(pluginKey)
+  if not pluginKey or not hs.task or not hs.task.new then
+    return false
+  end
+  local ok, task = pcall(hs.task.new, ORCA_CLI_PATH, function()
+    scheduleOrcaSettleBurst()
+  end, { "plugin", "open", pluginKey })
+  if ok and task then
+    pcall(function()
+      task:start()
+    end)
+    return true
+  end
+  return false
+end
+
+local function openOrcaRightSidebarTab(app, tabSpec)
   if orcaNavigation.rightSidebarTabTimer then
     orcaNavigation.rightSidebarTabTimer:stop()
     orcaNavigation.rightSidebarTabTimer = nil
   end
-  if not app then
+  if not app or not tabSpec then
     return false
   end
 
@@ -1891,7 +1933,7 @@ local function openOrcaAgentsRightSidebarTab(app)
   local rightSidebarWidth = (state and state.ui and tonumber(state.ui.rightSidebarWidth)) or 350
   local isOpen = effectiveUiBool("rightSidebarOpen", state and state.ui and state.ui.rightSidebarOpen, false)
 
-  if isOpen and pressOrcaRightSidebarAgentsTab(app, rightSidebarWidth) then
+  if isOpen and pressOrcaRightSidebarTab(app, rightSidebarWidth, tabSpec) then
     scheduleOrcaSettleBurst()
     return true
   end
@@ -1911,20 +1953,28 @@ local function openOrcaAgentsRightSidebarTab(app)
     if not frontmost or frontmost:bundleID() ~= ORCA_BUNDLE_ID then
       return
     end
-    if pressOrcaRightSidebarAgentsTab(frontmost, rightSidebarWidth) then
+    if pressOrcaRightSidebarTab(frontmost, rightSidebarWidth, tabSpec) then
       scheduleOrcaSettleBurst()
       return
     end
     attempt = attempt + 1
     if attempt <= #delays and hs.timer and hs.timer.doAfter then
       orcaNavigation.rightSidebarTabTimer = hs.timer.doAfter(delays[attempt], tryPress)
+    elseif tabSpec.pluginKey then
+      openOrcaPluginPanelViaCli(tabSpec.pluginKey)
     end
   end
 
   if hs.timer and hs.timer.doAfter then
     orcaNavigation.rightSidebarTabTimer = hs.timer.doAfter(delays[1], tryPress)
+  elseif tabSpec.pluginKey then
+    openOrcaPluginPanelViaCli(tabSpec.pluginKey)
   end
   return true
+end
+
+local function openOrcaAgentsRightSidebarTab(app)
+  return openOrcaRightSidebarTab(app, ORCA_RIGHT_SIDEBAR_TABS.agents)
 end
 
 local function recordOptimisticSplit(app, groupDirection)
@@ -2128,6 +2178,7 @@ orcaNavigation.recordOptimisticSplit = recordOptimisticSplit
 orcaNavigation.handleCloseIntent = handleOrcaCloseIntent
 orcaNavigation.toggleOptimisticSidebar = toggleOptimisticSidebar
 orcaNavigation.setOptimisticSidebar = setOptimisticSidebar
+orcaNavigation.openRightSidebarTab = openOrcaRightSidebarTab
 orcaNavigation.openAgentsRightSidebarTab = openOrcaAgentsRightSidebarTab
 orcaNavigation.isResizeMode = function()
   return orcaResizeMode
@@ -3262,7 +3313,13 @@ local arcKeyTap = hs.eventtap.new(
         end
       elseif isCmdAlt then
         if keycodes["2"] ~= nil and keyCode == keycodes["2"] then
-          openOrcaAgentsRightSidebarTab(app)
+          openOrcaRightSidebarTab(app, ORCA_RIGHT_SIDEBAR_TABS.agents)
+          return true
+        elseif keycodes["5"] ~= nil and keyCode == keycodes["5"] then
+          openOrcaRightSidebarTab(app, ORCA_RIGHT_SIDEBAR_TABS.agentDeck)
+          return true
+        elseif keycodes["6"] ~= nil and keyCode == keycodes["6"] then
+          openOrcaRightSidebarTab(app, ORCA_RIGHT_SIDEBAR_TABS.agentInbox)
           return true
         elseif
           (keycodes["1"] ~= nil and keyCode == keycodes["1"])
