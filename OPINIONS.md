@@ -21,8 +21,8 @@
 - Automation should reduce repeated work without hiding evidence, uncertainty, or the boundary between source material and interpretation.
 - Weak signals should not become durable beliefs merely because an agent can summarize them.
 - An agent should surface contradictions and stale assumptions rather than averaging them into a smooth but inaccurate story.
-- Codex is the default for agent work, and Claude should not be selected for agents.
-- Computer-use work should use Codex Computer Use.
+- Gemini is the default for agent work; Codex is obsolete and no longer used, and Claude should not be selected for agents.
+- Computer-use work should strictly use Orca Computer Use.
 
 ## AI, learning, and responsibility
 

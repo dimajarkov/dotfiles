@@ -5,19 +5,11 @@ Deliberate decisions in this repo - do NOT silently revert them:
 - `homebrew.onActivation.cleanup = "zap"` in `configuration.nix` is intentional. It forces the good habit of declaring every Homebrew package in the Nix config instead of installing things ad-hoc, which keeps the machine reproducible. Do not soften it to `uninstall` or `none`. Users are warned about its effect in README.md; this note is for anyone tempted to change the setting itself.
 - Never commit `.no-mistakes/` validation evidence to this public repo. `.no-mistakes/` is gitignored; if a validation pipeline stages evidence into a branch, drop it before merging.
 
-## Commands requiring authentication
-
-When a command needs a password, sudo authentication, an interactive login, MFA, or browser/device authorization, run it in a dedicated Herdr pane so the user can complete authentication directly.
-
-- Use the `herdr-app` and `herdr-core` (`hc`) skills (`herdr-app ls` / `herdr-app status`) to inspect the running Herdr window and open a sibling pane (`herdr-app do terminal.open` with `"place": "right"` and an explicit `"name"` and `"argv"`).
-- Tell the user which pane to open, what command is running, and what authentication step needs their attention.
-- Let the user enter secrets and approve authentication themselves.
-  Never request credentials in chat, send them through tool calls, or capture or repeat passwords, tokens, MFA codes, or recovery codes.
-- Keep the original command running while the user authenticates; inspect its non-sensitive result and exit status before continuing.
-  Authentication success alone does not prove the command succeeded, and authentication does not authorize unrelated privileged actions.
-- If Herdr is unavailable, explain the limitation and give the user the exact command and working directory to run manually; resume after they provide a non-sensitive result.
-
 ## Agent skills
+
+### Interactive authentication
+
+When a command needs a password, `sudo`, interactive login, MFA, or browser/device auth, follow `docs/agents/interactive-auth.md` to run it in the active environment (Orca terminal, Herdr pane, Rex pane, or manual fallback) without handling secrets in chat.
 
 ### Issue tracker
 
