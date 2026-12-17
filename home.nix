@@ -639,6 +639,10 @@ in {
     source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/editor-links";
     force = true;
   };
+  home.file.".config/herdr-app/mods/remote-localhost" = {
+    source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/remote-localhost";
+    force = true;
+  };
   home.file.".config/herdr-app/mods/agent-usage" = {
     source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/home/.config/herdr-app/mods/agent-usage";
     force = true;
