@@ -1,0 +1,30 @@
+{
+  "title": "One-take routine on a repeated prop, then a fast tag, after the field test's failed animatics",
+  "fps": 23.976, "width": 640, "height": 360, "duration": 40,
+  "loudness_lufs": -14,
+  "shots": [
+    {"start": 0, "label": "the one take: locked-off wide", "color": [200, 160, 130]},
+    {"start": 18, "label": "tag 1"},
+    {"start": 21, "label": "tag 2"},
+    {"start": 24, "label": "tag 3"},
+    {"start": 27, "label": "tag 4"},
+    {"start": 30, "label": "grey card", "color": [100, 100, 100]},
+    {"start": 33, "label": "tag 5"},
+    {"start": 37, "label": "black", "color": [0, 0, 0]}
+  ],
+  "text_cards": [
+    {"start": 7.0, "end": 12.0, "text": "[YOUR ACT], ON [YOUR PROP]"},
+    {"start": 30.0, "end": 31.0, "text": "TAKE 2"}
+  ],
+  "claims": {"hook_window_s": 5},
+  "beat_sheet": [
+    {"start": 0, "end": 18, "beat": "one take", "action": "The routine in one locked-off take, its title card over it"},
+    {"start": 18, "end": 40, "beat": "tag", "action": "Fast tags, a second card, then black"}
+  ],
+  "rules": [
+    {"choice": "holds", "kind": "count", "in": "one take", "at_most": 0},
+    {"choice": "runs", "kind": "count", "in": "tag", "at_least": 7, "at_most": 7},
+    {"choice": "black", "kind": "look", "look": "Open a frame from the last shot: all black."}
+  ],
+  "reference_spans": {"one take": [26.208, 46.583], "tag": [121.625, 130.042]}
+}

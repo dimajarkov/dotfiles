@@ -1,0 +1,29 @@
+{
+  "note": "What finish.py measured (finish.json without its limits line) and profile()'s words per minute for two films: a 177 s reference shot on lit, moving photography with a full mix and a voice, and the first 40 s film made from its recipe, which passed every timing check with flat drawn cards and a thin synthesised track. Measurements only.",
+  "reference": {
+    "words_per_minute": 116.3,
+    "finish": {
+      "picture": {"frames": 345, "tones_bits": [2.394, 4.044, 5.282], "shaded_share": [0.147, 0.336, 0.609], "flat_share": [0.171, 0.528, 0.769], "colourfulness": [7.55, 15.016, 29.395]},
+      "motion": {"still_share": 0.247, "change_median": 1.68},
+      "sound": {
+        "bands_db": {"sub": -6.1, "bass": -3.3, "mid": -6.0, "presence": -16.0, "air": -20.4},
+        "bands_within_20db": 27,
+        "side_to_mid_db": -8.6,
+        "crest_db": 18.1
+      }
+    }
+  },
+  "made": {
+    "words_per_minute": null,
+    "finish": {
+      "picture": {"frames": 79, "tones_bits": [0.556, 2.396, 3.519], "shaded_share": [0.023, 0.093, 0.208], "flat_share": [0.589, 0.778, 0.919], "colourfulness": [1.845, 10.509, 31.057]},
+      "motion": {"still_share": 0.675, "change_median": 0.11},
+      "sound": {
+        "bands_db": {"sub": -9.6, "bass": -1.5, "mid": -7.6, "presence": -27.9, "air": -23.0},
+        "bands_within_20db": 12,
+        "side_to_mid_db": -22.5,
+        "crest_db": 15.9
+      }
+    }
+  }
+}

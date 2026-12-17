@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} · reav</title>
+<style>
+{{CSS}}
+{{SHEET_RULES}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="bar">
+    <h1 id="title"></h1>
+    <span class="facts" id="facts"></span>
+    <span class="credit" id="credit"></span>
+    <span class="mark">reav</span>
+  </header>
+
+  <aside class="panel" id="panel">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="pane" id="pane-choices" role="tabpanel"></div>
+    <div class="pane" id="pane-recipe" role="tabpanel" hidden></div>
+    <div class="pane" id="pane-evidence" role="tabpanel" hidden></div>
+    <div class="pane" id="pane-mine" role="tabpanel" hidden></div>
+  </aside>
+
+  <section class="monitor" aria-label="Monitor">
+    <div class="screen" id="screen">
+      <video id="video" preload="metadata" playsinline{{VIDEO_SRC}}></video>
+      <div class="still sp" id="still" role="img" aria-label="Overview frame at the current time"></div>
+      <span class="vnote" id="vnote" hidden>Video unavailable · nearest overview frame</span>
+      <div class="look" id="look" hidden>
+        <div class="look-img" id="look-img">{{LOOK_IMAGES}}</div>
+        <div class="look-cap"><p class="what"><b class="mono" id="look-range"></b><span id="look-find"></span></p><button type="button" class="btn" id="look-close">Back to video</button></div>
+      </div>
+    </div>
+    <div class="transport">
+      <button type="button" class="icon play" id="play" aria-label="Play"><svg class="i-play" viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></svg><svg class="i-pause" viewBox="0 0 16 16"><path d="M3.5 2.5h3.2v11H3.5zM9.3 2.5h3.2v11H9.3z"/></svg></button>
+      <button type="button" class="icon" id="back" aria-label="Back one frame" title="Back one frame"><svg viewBox="0 0 16 16"><path d="M3 3h1.6v10H3zM13 3v10L5.6 8z"/></svg></button>
+      <button type="button" class="icon" id="fwd" aria-label="Forward one frame" title="Forward one frame"><svg viewBox="0 0 16 16"><path d="M11.4 3H13v10h-1.6zM3 3v10l7.4-5z"/></svg></button>
+      <span class="clock mono"><span id="clock">0:00.00</span><span class="of"> / <span id="total"></span></span></span>
+      <span class="seg" id="rates" role="group" aria-label="Playback speed">
+        <button type="button" data-rate="0.25">¼×</button><button type="button" data-rate="0.5">½×</button><button type="button" data-rate="1">1×</button>
+      </span>
+    </div>
+  </section>
+
+  <section class="timeline" id="timeline" aria-label="Timeline">
+    <div class="tl-head">
+      <span class="eyebrow">Timeline</span>
+      <span class="hint" id="tl-hint">Click to move. Drag to select a moment. Double-click a section to zoom.</span>
+      <span class="right">
+        <span class="row" id="tl-selbar" hidden>
+          <span class="range mono"><span id="sel-range"></span><small id="sel-len"></small></span>
+          <button type="button" class="btn" id="sel-loop" aria-pressed="false">Loop</button>
+          <button type="button" class="btn" id="sel-zoom">Zoom in</button>
+          <button type="button" class="btn primary" id="sel-look">Look closer</button>
+          <button type="button" class="btn quiet" id="sel-clear" aria-label="Clear the selection">Clear</button>
+        </span>
+        <button type="button" class="btn" id="tl-fit" hidden>Show all</button>
+      </span>
+    </div>
+    <div class="status" id="selection-status" role="status"></div><div class="tl-body" id="tl-body">
+      <div class="tl-over" id="tl-over"><div class="w"><div id="spans"></div><div class="sel" id="sel" hidden></div><div class="head" id="head"></div></div><div class="ghost" id="ghost"></div></div>
+      <div class="thumb" id="thumb"><span class="sp" id="thumb-sp"></span><b id="thumb-t"></b></div>
+    </div>
+  </section>
+
+</div>
+<div id="assets" hidden>{{LANE_IMAGES}}</div>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+{{JS}}
+</script>
+</body>
+</html>

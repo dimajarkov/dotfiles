@@ -1,0 +1,643 @@
+{
+ "title": "A heist short after Agent 327's pacing (runbook trial recipe)",
+ "fps": 24,
+ "width": 640,
+ "height": 268,
+ "duration": 225,
+ "tempo_bpm": 84,
+ "beat_offset": 0,
+ "loudness_lufs": -14,
+ "beat_sheet": [
+  {
+   "start": 0.0,
+   "end": 26.0,
+   "beat": "A. Arrive",
+   "action": "Show the setting, the HERO, the mission in one line, the ALLY and the empty PLACE",
+   "follows": "Measured: reference 0:00.542-0:26.208; first cut 0:10.375; first word 0:12.72"
+  },
+  {
+   "start": 26.0,
+   "end": 46.5,
+   "beat": "B. One take",
+   "action": "One long take of the HERO snooping and being caught, with no cut",
+   "follows": "Measured: 0:26.208-0:46.583, a 20.4 s take"
+  },
+  {
+   "start": 46.5,
+   "end": 70.5,
+   "beat": "B. Bluff",
+   "action": "A dead silence; polite small talk that keeps the PROP in view",
+   "follows": "Measured: 0:46.583-1:10.542; silence 0:47.094-0:49.118"
+  },
+  {
+   "start": 70.5,
+   "end": 95.0,
+   "beat": "C. The swap",
+   "action": "The audience sees the RIVAL remove the HOST; the HERO finds out last, on a loud hit",
+   "follows": "Measured: 1:10.542-1:35.000; level jump of 8 LU at 1:27.9"
+  },
+  {
+   "start": 95.0,
+   "end": 121.75,
+   "beat": "D. Fight",
+   "action": "Wordless fight with the PLACE's own tools; TOOL A is picked up; the PROP shows its secret",
+   "follows": "Measured: 1:35.000-2:01.625"
+  },
+  {
+   "start": 121.75,
+   "end": 130.0,
+   "beat": "D. Speeding cross-cut",
+   "action": "The hand and the threat cross-cut faster and faster",
+   "follows": "Measured: 7 shots in 8.4 s from 2:01.625"
+  },
+  {
+   "start": 130.0,
+   "end": 134.5,
+   "beat": "D. Payoff",
+   "action": "The reach pays off",
+   "follows": "Measured: 2:10.042-2:14.334"
+  },
+  {
+   "start": 134.5,
+   "end": 160.5,
+   "beat": "E. Hush and discovery",
+   "action": "A long still wide in near silence; a clue; the PROP opens the way down",
+   "follows": "Measured: 2:14.334-2:40.500; 9.3 s wide; near silence 2:22.8-2:32.4"
+  },
+  {
+   "start": 160.5,
+   "end": 204.5,
+   "beat": "F. Hidden level and cliffhanger",
+   "action": "A bigger threat than the fight; the BOSS heard before seen; TOOL A plus TOOL B; cut at the peak",
+   "follows": "Measured: 2:40.500-3:24.750; 8 shots in 11.2 s from 3:04.875"
+  },
+  {
+   "start": 204.5,
+   "end": 205.75,
+   "beat": "G. Black",
+   "action": "1.25 s of black",
+   "follows": "Measured: black 1.167 s"
+  },
+  {
+   "start": 205.75,
+   "end": 225.0,
+   "beat": "G. Title and credits",
+   "action": "The title on a hit, credits, one closing image, then silence",
+   "follows": "Measured: title 3:25.917; silence from 3:45.666. Design: tail shortened"
+  }
+ ],
+ "shots": [
+  {
+   "start": 0.0,
+   "label": "A1 The setting from high up with your name",
+   "setup": "The setting from high up with your name card; then down to the street where the PLACE is Framing: XW. Movement: Hold 5.5 s, one eased tilt or crane down of about 2.5 s, settle 2 s."
+  },
+  {
+   "start": 10.0,
+   "label": "A2 HERO stops outside the PLACE, its sign",
+   "setup": "HERO stops outside the PLACE, its sign in frame Framing: M long, three-quarter. Movement: Static."
+  },
+  {
+   "start": 13.5,
+   "label": "A3 HERO gives the mission line to the ALLY,",
+   "setup": "HERO gives the mission line to the ALLY, gets the reply, walks past the lens and out; the empty street stays, ALLY's vehicle small in the distance Framing: M, backlit. Movement: Slow drift; HERO exits frame."
+  },
+  {
+   "start": 19.0,
+   "label": "A4 ALLY watching from the vehicle",
+   "setup": "ALLY watching from the vehicle Framing: M wide. Movement: Static."
+  },
+  {
+   "start": 23.0,
+   "label": "A5 The PLACE inside, empty, light shafts",
+   "setup": "The PLACE inside, empty, light shafts Framing: W, slightly high. Movement: Static."
+  },
+  {
+   "start": 26.0,
+   "label": "B1 One take",
+   "setup": "One take: HERO slips in, creeps along a wall, inspects things, tries a decoy next to the PROP, freezes as the HOST appears in the foreground, turns and bluffs Framing: M at the door, ending as an over-the-shoulder two-shot. Movement: Camera travels with HERO and stops when HERO stops."
+  },
+  {
+   "start": 46.5,
+   "label": "B2 HOST stares",
+   "setup": "HOST stares. No sound Framing: MC over the shoulder. Movement: Static."
+  },
+  {
+   "start": 48.75,
+   "label": "B3 Both",
+   "setup": "Both; HERO grins it off Framing: M two-shot. Movement: Static."
+  },
+  {
+   "start": 52.0,
+   "label": "B4 HERO keeps bluffing",
+   "setup": "HERO keeps bluffing Framing: M over HOST's shoulder. Movement: Static."
+  },
+  {
+   "start": 54.25,
+   "label": "B5 HOST offers what the PLACE sells",
+   "setup": "HOST offers what the PLACE sells; HERO accepts Framing: MC over HERO's shoulder. Movement: Static."
+  },
+  {
+   "start": 57.0,
+   "label": "B6 HERO is being served",
+   "setup": "HERO is being served; small talk, then a probing question Framing: From behind both, HERO seen in a mirror or reflection. Movement: Static or slow push."
+  },
+  {
+   "start": 64.5,
+   "label": "B7 The question hangs in silence",
+   "setup": "The question hangs in silence; HOST turns away on a pretext Framing: Over HOST's shoulder, HERO in the mirror. Movement: Static; ends with movement in frame."
+  },
+  {
+   "start": 70.5,
+   "label": "C1 HOST alone at the back of the room",
+   "setup": "HOST alone at the back of the room Framing: W. Movement: Static."
+  },
+  {
+   "start": 73.25,
+   "label": "C2 RIVAL seizes HOST from behind",
+   "setup": "RIVAL seizes HOST from behind; sound hit Framing: MC two-shot. Movement: Static."
+  },
+  {
+   "start": 75.75,
+   "label": "C3 HERO, unaware, toys with something small",
+   "setup": "HERO, unaware, toys with something small Framing: C, high angle. Movement: Static."
+  },
+  {
+   "start": 80.0,
+   "label": "C4 HOST's feet slide out of sight",
+   "setup": "HOST's feet slide out of sight Framing: INS, low, dark. Movement: Static."
+  },
+  {
+   "start": 82.25,
+   "label": "C5 HERO alone in the big room",
+   "setup": "HERO alone in the big room Framing: W, high. Movement: Static."
+  },
+  {
+   "start": 84.0,
+   "label": "C6 HERO asks politely as the wrong hands",
+   "setup": "HERO asks politely as the wrong hands come into frame Framing: MC. Movement: Static."
+  },
+  {
+   "start": 87.0,
+   "label": "C7 HERO sees the hands",
+   "setup": "HERO sees the hands Framing: C. Movement: Static."
+  },
+  {
+   "start": 88.0,
+   "label": "C8 RIVAL's face beside HERO's",
+   "setup": "RIVAL's face beside HERO's; they name each other. Loud hit just before the cut Framing: Tight two-shot. Movement: Static."
+  },
+  {
+   "start": 89.5,
+   "label": "C9 HERO's foot finds a release on the",
+   "setup": "HERO's foot finds a release on the furniture Framing: INS, low. Movement: Static."
+  },
+  {
+   "start": 91.25,
+   "label": "C10 HERO is flung clear and lands",
+   "setup": "HERO is flung clear and lands Framing: W. Movement: Fast movement in frame."
+  },
+  {
+   "start": 95.0,
+   "label": "D1 First exchange against the wall where",
+   "setup": "First exchange against the wall where the PROP sits; ends with HERO's face beside it Framing: M two-shot ending C. Movement: Camera follows the bodies."
+  },
+  {
+   "start": 102.25,
+   "label": "D2 A blow lands on the PROP",
+   "setup": "A blow lands on the PROP; it opens and shows its secret Framing: INS. Movement: Static."
+  },
+  {
+   "start": 106.25,
+   "label": "D3 RIVAL advances",
+   "setup": "RIVAL advances Framing: M, low angle. Movement: Static."
+  },
+  {
+   "start": 107.75,
+   "label": "D4 HERO grabs TOOL A and uses it",
+   "setup": "HERO grabs TOOL A and uses it Framing: MC over RIVAL's shoulder. Movement: Static."
+  },
+  {
+   "start": 111.5,
+   "label": "D5 The brawl crosses the room",
+   "setup": "The brawl crosses the room Framing: M widening to W. Movement: Follows."
+  },
+  {
+   "start": 116.75,
+   "label": "D6 Struggle over a tool",
+   "setup": "Struggle over a tool Framing: MC over the shoulder. Movement: Follows."
+  },
+  {
+   "start": 121.75,
+   "label": "D7 HERO pinned",
+   "setup": "HERO pinned Framing: C. Movement: Static."
+  },
+  {
+   "start": 123.25,
+   "label": "D8 HERO's hand reaches for the way out,",
+   "setup": "HERO's hand reaches for the way out, just out of reach Framing: INS. Movement: Static."
+  },
+  {
+   "start": 124.75,
+   "label": "D9 RIVAL raises the threat, a tool of the",
+   "setup": "RIVAL raises the threat, a tool of the trade Framing: C. Movement: Static."
+  },
+  {
+   "start": 125.75,
+   "label": "D10 The threat nears HERO's face",
+   "setup": "The threat nears HERO's face Framing: XC. Movement: Static."
+  },
+  {
+   "start": 127.0,
+   "label": "D11 The hand, nearly there",
+   "setup": "The hand, nearly there Framing: INS, held still. Movement: Static."
+  },
+  {
+   "start": 128.0,
+   "label": "D12 The threat fills the frame",
+   "setup": "The threat fills the frame Framing: XC, shallow focus. Movement: Static."
+  },
+  {
+   "start": 128.875,
+   "label": "D13 HERO's eye",
+   "setup": "HERO's eye Framing: XC. Movement: Static."
+  },
+  {
+   "start": 130.0,
+   "label": "D14 The reach pays off",
+   "setup": "The reach pays off; RIVAL takes the hit Framing: MC, low angle. Movement: Static."
+  },
+  {
+   "start": 134.5,
+   "label": "E1 Aftermath",
+   "setup": "Aftermath: RIVAL out cold, HERO catches breath and straightens up. Sound drains away Framing: W. Movement: Locked off."
+  },
+  {
+   "start": 143.75,
+   "label": "E2 HERO looks down at RIVAL",
+   "setup": "HERO looks down at RIVAL Framing: M, low angle past RIVAL. Movement: Static."
+  },
+  {
+   "start": 147.25,
+   "label": "E3 The clue found on RIVAL",
+   "setup": "The clue found on RIVAL; it makes the stakes personal Framing: INS. Movement: Static."
+  },
+  {
+   "start": 151.0,
+   "label": "E4 HERO takes it in",
+   "setup": "HERO takes it in Framing: C, low angle. Movement: Static."
+  },
+  {
+   "start": 153.25,
+   "label": "E5 Same moment from a step back",
+   "setup": "Same moment from a step back Framing: M. Movement: Static."
+  },
+  {
+   "start": 154.0,
+   "label": "E6 HERO returns to the PROP",
+   "setup": "HERO returns to the PROP Framing: M wide. Movement: Static."
+  },
+  {
+   "start": 157.75,
+   "label": "E7 A hand works the secret",
+   "setup": "A hand works the secret Framing: INS. Movement: Static."
+  },
+  {
+   "start": 158.5,
+   "label": "E8 The room changes",
+   "setup": "The room changes: floor, wall or door moves Framing: W, high. Movement: Static."
+  },
+  {
+   "start": 159.875,
+   "label": "E9 HERO drops out of the room",
+   "setup": "HERO drops out of the room Framing: M. Movement: Movement in frame."
+  },
+  {
+   "start": 160.5,
+   "label": "F1 Dark way down",
+   "setup": "Dark way down; HERO calls the ALLY for help; a frightened voice from below begins Framing: C in the dark; the larger space opens behind. Movement: Slow reveal."
+  },
+  {
+   "start": 166.25,
+   "label": "F2 HERO listens",
+   "setup": "HERO listens Framing: MC. Movement: Static."
+  },
+  {
+   "start": 167.25,
+   "label": "F3 What is being done down here",
+   "setup": "What is being done down here: HOST as victim, technicians at work Framing: W tableau, one cool top light. Movement: Static."
+  },
+  {
+   "start": 168.75,
+   "label": "F4 HERO arrives in plain view",
+   "setup": "HERO arrives in plain view; a targeting light finds HERO's chest Framing: M, frontal, symmetrical. Movement: Static."
+  },
+  {
+   "start": 172.0,
+   "label": "F5 A guard takes aim",
+   "setup": "A guard takes aim; BOSS's voice, unseen Framing: MC, low. Movement: Static."
+  },
+  {
+   "start": 177.5,
+   "label": "F6 Technician and victim",
+   "setup": "Technician and victim; BOSS gives the order Framing: M two-shot. Movement: Static."
+  },
+  {
+   "start": 180.25,
+   "label": "F7 BOSS revealed",
+   "setup": "BOSS revealed; the threat line ends on HERO's name Framing: M, frontal, centred, lit in the accent colour. Movement: Static."
+  },
+  {
+   "start": 184.75,
+   "label": "F8 HERO, hands up, holding TOOL B",
+   "setup": "HERO, hands up, holding TOOL B Framing: MC. Movement: Static."
+  },
+  {
+   "start": 185.5,
+   "label": "F9 The whole stand-off",
+   "setup": "The whole stand-off Framing: W, frontal. Movement: Static."
+  },
+  {
+   "start": 186.75,
+   "label": "F10 Behind HERO's back, TOOL A meets TOOL B",
+   "setup": "Behind HERO's back, TOOL A meets TOOL B Framing: INS. Movement: Static."
+  },
+  {
+   "start": 188.5,
+   "label": "F11 HERO glances down",
+   "setup": "HERO glances down Framing: C, low angle. Movement: Static."
+  },
+  {
+   "start": 189.25,
+   "label": "F12 Guards step closer",
+   "setup": "Guards step closer Framing: M, dark, silhouettes. Movement: Movement in frame."
+  },
+  {
+   "start": 192.0,
+   "label": "F13 Over the guards' shoulders to HERO,",
+   "setup": "Over the guards' shoulders to HERO, small in the distance Framing: W. Movement: Static."
+  },
+  {
+   "start": 193.5,
+   "label": "F14 HERO, hands still up",
+   "setup": "HERO, hands still up Framing: M. Movement: Static."
+  },
+  {
+   "start": 194.5,
+   "label": "F15 Guards, unimpressed",
+   "setup": "Guards, unimpressed Framing: MC two-shot. Movement: Static."
+  },
+  {
+   "start": 196.0,
+   "label": "F16 The improvised device",
+   "setup": "The improvised device; hold while it arms Framing: INS. Movement: Held."
+  },
+  {
+   "start": 200.75,
+   "label": "F17 HERO triggers it",
+   "setup": "HERO triggers it; the effect swells until it fills the frame. Cut on the fullest frame Framing: C. Movement: Static."
+  },
+  {
+   "start": 204.5,
+   "label": "G1 Black",
+   "setup": "Black. Sound dips but does not stop Framing: Black. Movement: None.",
+   "color": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "start": 205.75,
+   "label": "G2 Title slams in on a hit, sharp within",
+   "setup": "Title slams in on a hit, sharp within about 5 frames, over a still, muted background; then credits; then the closing card. Changes inside this shot are dissolves, not cuts Framing: Graphic. Movement: Slow drift."
+  },
+  {
+   "start": 221.5,
+   "label": "G3 One last image tied to where your story",
+   "setup": "One last image tied to where your story comes from; fade to black and silence Framing: Graphic. Movement: Slow drift."
+  }
+ ],
+ "script": {
+  "words_per_minute": 26,
+  "lines": [
+   {
+    "start": 12.7,
+    "end": 15.1,
+    "speaker": "HERO to ALLY",
+    "words": 6,
+    "does": "Says who this is and that the job starts now"
+   },
+   {
+    "start": 15.3,
+    "end": 16.1,
+    "speaker": "ALLY",
+    "words": 3,
+    "does": "A wish of luck that names HERO's role"
+   },
+   {
+    "start": 43.0,
+    "end": 45.1,
+    "speaker": "HERO",
+    "words": 4,
+    "does": "Caught: a greeting and the start of an excuse"
+   },
+   {
+    "start": 45.3,
+    "end": 46.6,
+    "speaker": "HERO",
+    "words": 3,
+    "does": "The excuse, plainly false"
+   },
+   {
+    "start": 55.8,
+    "end": 57.0,
+    "speaker": "HOST, HERO",
+    "words": 2,
+    "does": "One-word offer, one-word acceptance"
+   },
+   {
+    "start": 58.7,
+    "end": 61.0,
+    "speaker": "HERO",
+    "words": 7,
+    "does": "Flattery about the PLACE"
+   },
+   {
+    "start": 61.1,
+    "end": 63.1,
+    "speaker": "HERO",
+    "words": 5,
+    "does": "A probing question; then silence"
+   },
+   {
+    "start": 86.2,
+    "end": 87.6,
+    "speaker": "HERO",
+    "words": 4,
+    "does": "A polite, small request"
+   },
+   {
+    "start": 87.8,
+    "end": 88.4,
+    "speaker": "HERO",
+    "words": 1,
+    "does": "RIVAL's name"
+   },
+   {
+    "start": 88.5,
+    "end": 90.5,
+    "speaker": "RIVAL",
+    "words": 2,
+    "does": "HERO's name or title"
+   },
+   {
+    "start": 161.8,
+    "end": 164.0,
+    "speaker": "HERO to ALLY",
+    "words": 7,
+    "does": "Call for help"
+   },
+   {
+    "start": 164.4,
+    "end": 167.2,
+    "speaker": "HOST, unseen",
+    "words": 10,
+    "does": "A protest that calls back to the offer in B5"
+   },
+   {
+    "start": 172.5,
+    "end": 175.7,
+    "speaker": "BOSS, unseen",
+    "words": 7,
+    "does": "Dry welcome that turns HERO into the next victim"
+   },
+   {
+    "start": 176.1,
+    "end": 179.4,
+    "speaker": "BOSS",
+    "words": 6,
+    "does": "An order to the technician"
+   },
+   {
+    "start": 179.8,
+    "end": 182.3,
+    "speaker": "BOSS",
+    "words": 6,
+    "does": "The threat, left hanging"
+   },
+   {
+    "start": 182.8,
+    "end": 185.3,
+    "speaker": "BOSS",
+    "words": 2,
+    "does": "HERO's name or title, which is also your title"
+   }
+  ]
+ },
+ "text_cards": [
+  {
+   "start": 1.5,
+   "end": 5.0,
+   "text": "YOUR NAME presents"
+  },
+  {
+   "start": 205.75,
+   "end": 213.0,
+   "text": "YOUR TITLE"
+  },
+  {
+   "start": 213.0,
+   "end": 218.0,
+   "text": "Credits"
+  },
+  {
+   "start": 218.0,
+   "end": 221.5,
+   "text": "Where to see more"
+  }
+ ],
+ "silences": [
+  {
+   "start": 46.75,
+   "end": 48.75
+  },
+  {
+   "start": 63.25,
+   "end": 64.0
+  },
+  {
+   "start": 144.0,
+   "end": 148.25
+  },
+  {
+   "start": 223.0,
+   "end": 225.0
+  }
+ ],
+ "sound_plan": [
+  "-14 LUFS integrated, true peak -1 dBTP or lower, wide range (reference 17.5 LU)",
+  "Silence after the bluff, after the probing question, after the fight, and a fade to silence at the end",
+  "Cuts follow actions and looks, not the music's beats; the 84 BPM only gives the animatic a click"
+ ],
+ "claims": {
+  "hook_window_s": 10
+ },
+ "rules": [
+  {
+   "choice": "holds",
+   "kind": "count",
+   "in": "B. One take",
+   "at_most": 0
+  },
+  {
+   "choice": "holds",
+   "kind": "silence",
+   "in": "G. Title and credits",
+   "at_least_s": 1.5
+  },
+  {
+   "choice": "runs",
+   "kind": "count",
+   "in": "D. Speeding cross-cut",
+   "at_least": 6
+  },
+  {
+   "choice": "runs",
+   "kind": "ratio",
+   "of": "D. Speeding cross-cut",
+   "to": "E. Hush and discovery",
+   "at_least": 1.5
+  },
+  {
+   "choice": "black",
+   "kind": "sync",
+   "in": "G. Title and credits",
+   "frames": 2,
+   "at_least": 1
+  },
+  {
+   "choice": "black",
+   "kind": "look",
+   "look": "Open a frame from the black beat and the first frame of the title: all black, then the title at full size."
+  }
+ ],
+ "reference_spans": {
+  "B. One take": [
+   26.208,
+   46.583
+  ],
+  "D. Speeding cross-cut": [
+   121.625,
+   130.042
+  ],
+  "E. Hush and discovery": [
+   134.333,
+   160.5
+  ],
+  "G. Title and credits": [
+   205.917,
+   231.521
+  ]
+ }
+}

@@ -588,6 +588,7 @@
     }
   ],
   "link_handlers": [
+    "remote-localhost",
     "cockpit-browser",
     "editor-links"
   ]
